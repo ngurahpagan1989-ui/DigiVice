@@ -135,16 +135,64 @@
   }
 
   // ==========================================================================
-  // 2. IMAGE CACHE, PRELOADER & FALLBACK ANTI BROKEN IMAGE
+  // 2. LAZY ON-DEMAND IMAGE CACHE (MOBILE-SAFE LRU) & FILTER CACHE (60FPS!)
   // ==========================================================================
+  const MAX_IMAGE_CACHE = 360;
+  const MAX_FILTER_CACHE = 160;
   const imageCache = new Map();
+  const filteredCanvasCache = new Map(); // key: src + '|' + cssFilter -> offscreen canvas
+  const preloadedPacks = new Set();
   let emergencyDataUrl = null;
   let tintCanvas = null;
   let tintCtx = null;
 
+  function getFilteredSpriteCanvas(img, src, cssFilter) {
+    if (!cssFilter || typeof document === 'undefined' || !img || !img.naturalWidth) return img;
+    const key = src + '|' + cssFilter;
+    if (filteredCanvasCache.has(key)) {
+      const hit = filteredCanvasCache.get(key);
+      filteredCanvasCache.delete(key);
+      filteredCanvasCache.set(key, hit);
+      return hit;
+    }
+    try {
+      if (filteredCanvasCache.size >= MAX_FILTER_CACHE) {
+        const oldest = filteredCanvasCache.keys().next().value;
+        filteredCanvasCache.delete(oldest);
+      }
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const g = c.getContext('2d');
+      disableSmoothing(g);
+      if ('filter' in g) g.filter = cssFilter;
+      g.drawImage(img, 0, 0);
+      filteredCanvasCache.set(key, c);
+      return c;
+    } catch (_) {
+      return img;
+    }
+  }
+
   function ensureImageLoaded(src) {
     if (!src || typeof Image === 'undefined') return null;
-    if (imageCache.has(src)) return imageCache.get(src);
+    if (imageCache.has(src)) {
+      const existing = imageCache.get(src);
+      // Refresh posisi LRU agar gambar aktif tetap di cache
+      imageCache.delete(src);
+      imageCache.set(src, existing);
+      return existing;
+    }
+
+    // Batasi penggunaan RAM di browser HP (buang gambar terlama bila > 360)
+    if (imageCache.size >= MAX_IMAGE_CACHE) {
+      for (const k of imageCache.keys()) {
+        if (k !== DEFAULT_SPRITE_PATH) {
+          imageCache.delete(k);
+          if (imageCache.size < MAX_IMAGE_CACHE) break;
+        }
+      }
+    }
 
     const record = { img: new Image(), status: 'loading', src };
     record.img.decoding = 'async';
@@ -160,7 +208,8 @@
   }
 
   function preloadPack(pack) {
-    if (!pack) return;
+    if (!pack || !pack.id || preloadedPacks.has(pack.id)) return;
+    preloadedPacks.add(pack.id);
     if (pack.defaultFrame) ensureImageLoaded(pack.defaultFrame);
     if (pack.shadow) ensureImageLoaded(pack.shadow);
     if (pack.poses) {
@@ -172,9 +221,10 @@
     if (Array.isArray(pack.attackFx)) pack.attackFx.forEach(ensureImageLoaded);
   }
 
+  // Mobile-safe: HANYA muat 1 sprite default saat boot; pack lain dimuat otomatis
+  // on-demand saat Digimon terkait benar-benar tampil di layar!
   function preloadAllSprites() {
     ensureImageLoaded(DEFAULT_SPRITE_PATH);
-    Object.keys(SPRITE_PACKS).forEach((id) => preloadPack(SPRITE_PACKS[id]));
   }
 
   function getEmergencyDataUrl() {
@@ -367,6 +417,8 @@
 
     const pack = (forcedPackId && SPRITE_PACKS[forcedPackId]) ? SPRITE_PACKS[forcedPackId] : getSpritePack(digimon);
     const defPack = SPRITE_PACKS[DEFAULT_PACK_ID];
+    // Lazy preload hanya pack Digimon yang benar-benar tampil di layar (ringan di HP!)
+    if (pack) preloadPack(pack);
 
     let rec = pickLoadedFromPaths(getPoseListWithFallback(pack, stateKey), frameIdx);
     if (rec) return { ...rec, pack, stateKey, isFallback: false };
@@ -394,7 +446,8 @@
   function getSpritePreviewUrl(digimon) {
     const pack = getSpritePack(digimon);
     const src = (pack && pack.defaultFrame) || DEFAULT_SPRITE_PATH;
-    const rec = ensureImageLoaded(src);
+    // Cek status cache bila sudah pernah dimuat, tanpa memicu preload 337 pack di memori
+    const rec = imageCache.get(src);
     return (rec && rec.status === 'error') ? DEFAULT_SPRITE_PATH : src;
   }
 
@@ -424,12 +477,45 @@
   // ==========================================================================
   // 4. MANIFEST HOT-RELOAD, EXPORT & RUNTIME PACK (UNTUK DEV SPRITE STUDIO)
   // ==========================================================================
+  function expandPackPaths(rawPack) {
+    if (!rawPack) return rawPack;
+    const folder = rawPack.folder || ('./sprites/' + rawPack.id);
+    const prefix = folder.endsWith('/') ? folder : (folder + '/');
+    const exp = (p) => {
+      if (!p || typeof p !== 'string') return p;
+      if (p.startsWith('./') || p.startsWith('http') || p.startsWith('blob:') || p.startsWith('data:')) return p;
+      return prefix + p;
+    };
+    const expArr = (arr) => Array.isArray(arr) ? arr.map(exp) : [];
+    const poses = {};
+    Object.keys(rawPack.poses || {}).forEach((k) => { poses[k] = expArr(rawPack.poses[k]); });
+    return {
+      id: rawPack.id,
+      label: rawPack.label || rawPack.id,
+      folder,
+      defaultFrame: exp(rawPack.defaultFrame),
+      shadow: rawPack.shadow ? exp(rawPack.shadow) : null,
+      curated: Boolean(rawPack.curated),
+      poses,
+      attackFx: expArr(rawPack.attackFx),
+      allFrames: Array.isArray(rawPack.allFrames)
+        ? rawPack.allFrames.map((f) => ({ ...f, src: exp(f.src) }))
+        : []
+    };
+  }
+
   function applyManifest(manifestData) {
     const src = (manifestData && manifestData.packs) ? manifestData : BUILTIN_FALLBACK_MANIFEST;
     manifestVersion = Number(src.version || 1);
     autoRecolorFallback = src.autoRecolorFallback !== undefined ? Boolean(src.autoRecolorFallback) : true;
 
-    replaceObjectContents(SPRITE_PACKS, cloneDeep(src.packs || BUILTIN_FALLBACK_MANIFEST.packs));
+    const expandedPacks = {};
+    const srcPacks = src.packs || BUILTIN_FALLBACK_MANIFEST.packs;
+    Object.keys(srcPacks).forEach((k) => {
+      expandedPacks[k] = expandPackPaths(srcPacks[k]);
+    });
+
+    replaceObjectContents(SPRITE_PACKS, expandedPacks);
     replaceObjectContents(SPECIES_SPRITE_MAP, cloneDeep(src.speciesMap || BUILTIN_FALLBACK_MANIFEST.speciesMap));
     replaceObjectContents(STAGE_SPRITE_MAP, cloneDeep(src.stageMap || BUILTIN_FALLBACK_MANIFEST.stageMap));
     replaceObjectContents(VARIANT_STYLES, cloneDeep(src.variantStyles || BUILTIN_FALLBACK_MANIFEST.variantStyles));
@@ -440,20 +526,42 @@
     DEFAULT_SPRITE_PATH = (SPRITE_PACKS[DEFAULT_PACK_ID] && SPRITE_PACKS[DEFAULT_PACK_ID].defaultFrame)
       || './sprites/agumon/agumon_3.png';
 
+    preloadedPacks.clear();
+    filteredCanvasCache.clear();
     if (root.DIGI_CATALOG) attachSpritesToCatalog(root.DIGI_CATALOG);
-    if (typeof window !== 'undefined') preloadAllSprites();
+    if (typeof window !== 'undefined') ensureImageLoaded(DEFAULT_SPRITE_PATH);
+  }
+
+  function compactPackForExport(p) {
+    const folder = p.folder || ('./sprites/' + p.id);
+    const prefix = folder.endsWith('/') ? folder : (folder + '/');
+    const strip = (s) => (typeof s === 'string' && s.startsWith(prefix)) ? s.slice(prefix.length) : s;
+    const stripArr = (arr) => Array.isArray(arr) ? arr.map(strip) : [];
+    const poses = {};
+    Object.keys(p.poses || {}).forEach((k) => { poses[k] = stripArr(p.poses[k]); });
+    return {
+      id: p.id,
+      label: p.label,
+      folder,
+      defaultFrame: strip(p.defaultFrame),
+      shadow: p.shadow ? strip(p.shadow) : null,
+      curated: Boolean(p.curated),
+      poses,
+      attackFx: stripArr(p.attackFx)
+    };
   }
 
   function exportManifestObject() {
-    // Hanya ekspor pack permanen (bukan blob runtime test sementara)
+    // Hanya ekspor data runtime ringkas & kompak (tanpa prefix berulang & tanpa allFrames)
     const cleanPacks = {};
     Object.keys(SPRITE_PACKS).forEach((id) => {
       const p = SPRITE_PACKS[id];
       if (!p || p.isRuntimeTemp) return;
-      cleanPacks[id] = cloneDeep(p);
+      cleanPacks[id] = compactPackForExport(p);
     });
     return {
       version: manifestVersion,
+      compact: 1,
       updatedAt: new Date().toISOString(),
       defaultPackId: DEFAULT_PACK_ID,
       autoRecolorFallback,
@@ -467,22 +575,10 @@
   function serializeManifestToJS() {
     const obj = exportManifestObject();
     return `/**
- * ============================================================================
- * DIGI-PULSE D3 PRO ULTIMATE — SPRITE MANIFEST (AUTO-GENERATED & DEV STUDIO)
- * ============================================================================
- * Dihasilkan oleh Dev Sprite Studio / Auto-Scanner (\`tools/scan_sprites.js\`).
+ * DIGI-PULSE D3 PRO — LIGHTWEIGHT SPRITE MANIFEST (MOBILE-OPTIMIZED)
+ * Dihasilkan oleh Dev Sprite Studio / Auto-Scanner (tools/scan_sprites.js).
  */
-(function (root) {
-  'use strict';
-
-  const MANIFEST = ${JSON.stringify(obj, null, 2)};
-
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = MANIFEST;
-  } else {
-    root.DIGI_SPRITE_MANIFEST = MANIFEST;
-  }
-})(typeof window !== 'undefined' ? window : globalThis);
+(function(root){'use strict';var M=${JSON.stringify(obj)};if(typeof module!=='undefined'&&module.exports){module.exports=M;}else{root.DIGI_SPRITE_MANIFEST=M;}})(typeof window!=='undefined'?window:globalThis);
 `;
   }
 
@@ -533,19 +629,30 @@
     const h = Math.max(1, naturalH || 32);
     const maxDim = Math.max(w, h);
     const compact = Boolean(options.compact);
-    const maxWidth = options.maxWidth || 0;
-    const maxHeight = options.maxHeight || 0;
+    const maxWidth = options.maxWidth || (compact ? 68 : 220);
+    const maxHeight = options.maxHeight || (compact ? 68 : 185);
 
-    if (compact) return maxDim <= 28 ? 2 : 1;
-
-    let scale = maxDim <= 24 ? 4 : 2;
-    if (maxWidth > 0 && w * scale > maxWidth) {
-      while (scale > 2 && w * scale > maxWidth) scale -= 2;
-      if (w * scale > maxWidth && options.allowScaleOne) scale = 1;
+    if (compact) {
+      if (maxDim <= 28) return 2;
+      if (maxDim <= 68) return 1;
+      return Math.min(maxWidth / w, maxHeight / h);
     }
-    if (maxHeight > 0 && h * scale > maxHeight) {
-      while (scale > 2 && h * scale > maxHeight) scale -= 2;
-      if (h * scale > maxHeight && options.allowScaleOne) scale = 1;
+
+    // Skala kelipatan genap untuk sprite piksel klasik & sedang (<= 90px):
+    // - <= 24px -> 4x (mis. 16x16 -> 64x64 px)
+    // - <= 90px -> 2x (mis. 43x47 -> 86x94 px, 61x65 -> 122x130 px)
+    // - 91..185px (sprite boss/mega besar) -> 1x piksel tajam 1:1
+    // - > 185px (sprite sangat besar mis. 258px/996px) -> fit proporsional tajam
+    let scale = maxDim <= 24 ? 4 : (maxDim <= 90 ? 2 : 1);
+
+    if (w * scale > maxWidth || h * scale > maxHeight) {
+      while (scale > 2 && (w * scale > maxWidth || h * scale > maxHeight)) scale -= 2;
+      if (scale === 2 && (w * scale > maxWidth || h * scale > maxHeight) && (options.allowScaleOne || maxDim > 90)) {
+        scale = 1;
+      }
+      if (w * scale > maxWidth || h * scale > maxHeight) {
+        scale = Math.min(maxWidth / w, maxHeight / h);
+      }
     }
     return scale;
   }
@@ -639,8 +746,8 @@
       compact, maxWidth, maxHeight, allowScaleOne
     });
 
-    const drawW = img.naturalWidth * scale;
-    const drawH = img.naturalHeight * scale;
+    const drawW = Math.max(1, Math.round(img.naturalWidth * scale));
+    const drawH = Math.max(1, Math.round(img.naturalHeight * scale));
     const anchorX = Math.round(footX);
     const groundY = Math.round(footY);
     const spriteFootY = Math.round(groundY + hopOffsetPx);
@@ -667,23 +774,22 @@
       drawStageAura(ctx, digimon, anchorX, spriteFootY - Math.round(drawH * 0.5), nowMs);
     }
 
-    // 3. Tentukan sumber gambar & Auto-Recolor filter
+    // 3. Tentukan sumber gambar & Auto-Recolor dari offscreen cache (BEBAS lag ctx.filter di 60fps!)
     let sourceImg = img;
-    let cssFilter = '';
     if (silhouette) {
       sourceImg = buildTintedSpriteCanvas(img, '#1e293b') || img;
     } else if (hitFlash || tintColor) {
       sourceImg = buildTintedSpriteCanvas(img, tintColor || '#ffffff') || img;
     } else {
-      cssFilter = getVariantCssFilter(digimon, recolorOverride);
+      const cssFilter = getVariantCssFilter(digimon, recolorOverride);
+      if (cssFilter) {
+        sourceImg = getFilteredSpriteCanvas(img, frame.src, cssFilter);
+      }
     }
 
-    // 4. Gambar sprite tajam dengan kelipatan genap & recolor opsional
+    // 4. Gambar sprite tajam dengan kelipatan genap (tanpa ctx.filter per-frame!)
     ctx.save();
     disableSmoothing(ctx);
-    if (cssFilter && 'filter' in ctx) {
-      ctx.filter = cssFilter;
-    }
     const drawX = Math.round(anchorX - drawW / 2);
     const drawY = Math.round(spriteFootY - drawH);
 
@@ -718,21 +824,21 @@
 
     const img = rec.img;
     const scale = computeEvenPixelScale(img.naturalWidth, img.naturalHeight, { compact: false });
-    const drawW = img.naturalWidth * scale;
-    const drawH = img.naturalHeight * scale;
+    const drawW = Math.max(1, Math.round(img.naturalWidth * scale));
+    const drawH = Math.max(1, Math.round(img.naturalHeight * scale));
     const px = Math.round(cx);
     const py = Math.round(cy);
 
     ctx.save();
     disableSmoothing(ctx);
     const cssFilter = getVariantCssFilter(digimon);
-    if (cssFilter && 'filter' in ctx) ctx.filter = cssFilter;
+    const fxImg = cssFilter ? getFilteredSpriteCanvas(img, rec.src, cssFilter) : img;
     if (flipX) {
       ctx.translate(px, py);
       ctx.scale(-1, 1);
-      ctx.drawImage(img, Math.round(-drawW / 2), Math.round(-drawH / 2), drawW, drawH);
+      ctx.drawImage(fxImg, Math.round(-drawW / 2), Math.round(-drawH / 2), drawW, drawH);
     } else {
-      ctx.drawImage(img, Math.round(px - drawW / 2), Math.round(py - drawH / 2), drawW, drawH);
+      ctx.drawImage(fxImg, Math.round(px - drawW / 2), Math.round(py - drawH / 2), drawW, drawH);
     }
     ctx.restore();
     return true;

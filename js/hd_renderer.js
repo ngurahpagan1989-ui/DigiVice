@@ -1226,12 +1226,23 @@
   }
 
   // ==========================================================================
-  // 5. PHOTOREALISTIC / ANIME-FILM ATMOSPHERIC BIOME BACKGROUNDS & WEATHER
+  // 5. PHOTOREALISTIC / ANIME-FILM ATMOSPHERIC BIOME BACKGROUNDS (OFFSCREEN CACHED!)
   // ==========================================================================
-  function drawHDBackground(ctx, W, H, biome, period, weather, time) {
-    ctx.save();
+  let bgCacheCanvas = null;
+  let bgCacheKey = '';
+
+  function buildStaticBackgroundCache(W, H, biome, period) {
+    if (typeof document === 'undefined') return null;
+    if (!bgCacheCanvas) bgCacheCanvas = document.createElement('canvas');
+    if (bgCacheCanvas.width !== W || bgCacheCanvas.height !== H) {
+      bgCacheCanvas.width = W;
+      bgCacheCanvas.height = H;
+    }
+    const bctx = bgCacheCanvas.getContext('2d');
+    bctx.clearRect(0, 0, W, H);
+
     // 1. Volumetric Sky Gradient
-    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.76);
+    const sky = bctx.createLinearGradient(0, 0, 0, H * 0.76);
     if (period === 'NIGHT') {
       sky.addColorStop(0, '#050816');
       sky.addColorStop(0.55, '#17153b');
@@ -1248,156 +1259,159 @@
       sky.addColorStop(0, biome.sky[0]);
       sky.addColorStop(1, biome.sky[1]);
     }
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H);
+    bctx.fillStyle = sky;
+    bctx.fillRect(0, 0, W, H);
 
-    // 2. Celestial Bodies (Sun + Volumetric Lens Flare OR Moon + Milky Way Nebula)
+    // 2. Celestial Bodies (Static part: Nebula + Moon OR Sun Halo)
     if (period === 'NIGHT') {
-      // Soft Nebula Glow
-      const neb = ctx.createRadialGradient(W * 0.3, H * 0.25, 10, W * 0.3, H * 0.25, W * 0.45);
+      const neb = bctx.createRadialGradient(W * 0.3, H * 0.25, 10, W * 0.3, H * 0.25, W * 0.45);
       neb.addColorStop(0, 'rgba(99, 102, 241, 0.26)');
       neb.addColorStop(0.5, 'rgba(236, 72, 153, 0.12)');
       neb.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = neb;
-      ctx.fillRect(0, 0, W, H * 0.75);
+      bctx.fillStyle = neb;
+      bctx.fillRect(0, 0, W, H * 0.75);
 
-      // Twinkling crisp stars
-      for (let i = 0; i < 36; i++) {
-        const sx = (i * 79 + 23) % (W - 12) + 6;
-        const sy = 44 + ((i * 47) % Math.floor(H * 0.44));
-        const a = 0.35 + Math.abs(Math.sin(time * 2 + i)) * 0.65;
-        ctx.fillStyle = `rgba(254, 249, 195, ${a.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, (i % 4 === 0) ? 1.8 : 1.0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Luminous Full/Crescent Moon with Halo
       const mx = W * 0.82, my = H * 0.22;
-      const mh = ctx.createRadialGradient(mx, my, 12, mx, my, 52);
+      const mh = bctx.createRadialGradient(mx, my, 12, mx, my, 52);
       mh.addColorStop(0, 'rgba(254, 249, 195, 0.45)');
       mh.addColorStop(1, 'rgba(254, 249, 195, 0)');
-      ctx.fillStyle = mh;
-      ctx.beginPath(); ctx.arc(mx, my, 52, 0, Math.PI * 2); ctx.fill();
+      bctx.fillStyle = mh;
+      bctx.beginPath(); bctx.arc(mx, my, 52, 0, Math.PI * 2); bctx.fill();
 
-      ctx.fillStyle = '#fef9c3';
-      ctx.beginPath(); ctx.arc(mx, my, 18, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#17153b';
-      ctx.beginPath(); ctx.arc(mx + 7, my - 4, 15, 0, Math.PI * 2); ctx.fill();
+      bctx.fillStyle = '#fef9c3';
+      bctx.beginPath(); bctx.arc(mx, my, 18, 0, Math.PI * 2); bctx.fill();
+      bctx.fillStyle = '#17153b';
+      bctx.beginPath(); bctx.arc(mx + 7, my - 4, 15, 0, Math.PI * 2); bctx.fill();
     } else {
-      // Radiant Sun + Atmospheric Glow
       const sx = W * 0.82, sy = H * 0.22;
-      const sg = ctx.createRadialGradient(sx, sy, 6, sx, sy, 85);
+      const sg = bctx.createRadialGradient(sx, sy, 6, sx, sy, 85);
       sg.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
       sg.addColorStop(0.22, 'rgba(254, 240, 138, 0.72)');
       sg.addColorStop(0.55, 'rgba(251, 146, 60, 0.18)');
       sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = sg;
-      ctx.beginPath(); ctx.arc(sx, sy, 85, 0, Math.PI * 2); ctx.fill();
-
-      // Layered Soft Fluffy Clouds with warm rim highlight
-      const drawCloud = (cx, cy, sc) => {
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(sc, sc);
-        const cg = ctx.createLinearGradient(0, -18, 0, 12);
-        cg.addColorStop(0, 'rgba(255,255,255,0.92)');
-        cg.addColorStop(1, 'rgba(203,213,225,0.55)');
-        ctx.fillStyle = cg;
-        ctx.beginPath();
-        ctx.arc(-22, 4, 14, 0, Math.PI * 2);
-        ctx.arc(-4, -4, 19, 0, Math.PI * 2);
-        ctx.arc(18, 2, 15, 0, Math.PI * 2);
-        ctx.arc(32, 7, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      };
-      drawCloud(((time * 12) % (W + 140)) - 70, H * 0.24, 1.05);
-      drawCloud(((time * 7 + 220) % (W + 140)) - 70, H * 0.34, 0.75);
-      drawCloud(((time * 9 + 380) % (W + 140)) - 70, H * 0.19, 0.62);
+      bctx.fillStyle = sg;
+      bctx.beginPath(); bctx.arc(sx, sy, 85, 0, Math.PI * 2); bctx.fill();
     }
 
-    // 3. Layered Atmospheric Parallax Mountains / Biome Landmarks
+    // 3. Layered Atmospheric Parallax Mountains / Landmarks
     const horizonY = H * 0.72;
     const drawMountainLayer = (offset, amp, color, baseY) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(0, H);
+      bctx.fillStyle = color;
+      bctx.beginPath();
+      bctx.moveTo(0, H);
       for (let x = 0; x <= W; x += 8) {
         const y = baseY - Math.abs(Math.sin(x * 0.011 + offset) * amp + Math.cos(x * 0.023 + offset) * (amp * 0.45));
-        ctx.lineTo(x, y);
+        bctx.lineTo(x, y);
       }
-      ctx.lineTo(W, H);
-      ctx.closePath();
-      ctx.fill();
+      bctx.lineTo(W, H);
+      bctx.closePath();
+      bctx.fill();
     };
     const isDark = period === 'NIGHT';
     drawMountainLayer(1.2, 44, isDark ? 'rgba(30,41,59,0.75)' : hexAlpha(biome.groundDark, 0.35), horizonY);
     drawMountainLayer(3.4, 28, isDark ? 'rgba(15,23,42,0.88)' : hexAlpha(biome.groundDark, 0.62), horizonY + 8);
 
-    // Biome-specific Background Details (Cyber City Buildings / Ocean Shimmer / Aurora!)
     if (biome.id === 'CYBER_CITY' || biome.id === 'QUANTUM_NEXUS') {
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+      bctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
       for (let bx = 14; bx < W; bx += 42) {
         const bh = 38 + ((bx * 17) % 52);
-        ctx.fillRect(bx, horizonY - bh + 12, 26, bh);
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+        bctx.fillRect(bx, horizonY - bh + 12, 26, bh);
+        bctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
         for (let wy = horizonY - bh + 18; wy < horizonY + 4; wy += 8) {
-          ctx.fillRect(bx + 5, wy, 4, 3);
-          ctx.fillRect(bx + 15, wy, 4, 3);
+          bctx.fillRect(bx + 5, wy, 4, 3);
+          bctx.fillRect(bx + 15, wy, 4, 3);
         }
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+        bctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
       }
     }
 
-    // 4. Rich Shaded Foreground Terrain
-    const gg = ctx.createLinearGradient(0, horizonY, 0, H);
+    // 4. Shaded Foreground Terrain & Static Cyber Grid
+    const gg = bctx.createLinearGradient(0, horizonY, 0, H);
     gg.addColorStop(0, isDark ? shadeHex(biome.groundDark, -0.35) : biome.ground);
     gg.addColorStop(0.5, isDark ? '#0f172a' : shadeHex(biome.ground, -0.25));
     gg.addColorStop(1, isDark ? '#020617' : biome.groundDark);
-    ctx.fillStyle = gg;
-    ctx.fillRect(0, horizonY, W, H - horizonY);
+    bctx.fillStyle = gg;
+    bctx.fillRect(0, horizonY, W, H - horizonY);
 
-    // Atmospheric horizon highlight band
-    ctx.fillStyle = isDark ? 'rgba(99, 102, 241, 0.18)' : 'rgba(255, 255, 255, 0.25)';
-    ctx.fillRect(0, horizonY - 1, W, 3);
+    bctx.fillStyle = isDark ? 'rgba(99, 102, 241, 0.18)' : 'rgba(255, 255, 255, 0.25)';
+    bctx.fillRect(0, horizonY - 1, W, 3);
 
-    // Animated organic grass blades / water ripples / neon cyber floor lines
+    if (biome.id === 'CYBER_CITY' || biome.id === 'QUANTUM_NEXUS') {
+      bctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      bctx.lineWidth = 1.2;
+      for (let gx = -120; gx <= W + 120; gx += 40) {
+        bctx.beginPath();
+        bctx.moveTo(W / 2 + (gx - W / 2) * 0.25, horizonY);
+        bctx.lineTo(gx, H);
+        bctx.stroke();
+      }
+      for (let gy = horizonY + 12; gy < H; gy += 16) {
+        bctx.beginPath(); bctx.moveTo(0, gy); bctx.lineTo(W, gy); bctx.stroke();
+      }
+    }
+    return bgCacheCanvas;
+  }
+
+  function drawHDBackground(ctx, W, H, biome, period, weather, time) {
+    const key = `${W}x${H}_${biome.id}_${period}`;
+    if (bgCacheKey !== key || !bgCacheCanvas) {
+      buildStaticBackgroundCache(W, H, biome, period);
+      bgCacheKey = key;
+    }
+
+    ctx.save();
+    if (bgCacheCanvas) {
+      ctx.drawImage(bgCacheCanvas, 0, 0);
+    }
+
+    const horizonY = H * 0.72;
+    const isDark = period === 'NIGHT';
+
+    // Lightweight dynamic overlay (twinkling stars / soft drifting clouds / subtle ripples)
+    if (isDark) {
+      for (let i = 0; i < 18; i++) {
+        const sx = (i * 79 + 23) % (W - 12) + 6;
+        const sy = 44 + ((i * 47) % Math.floor(H * 0.44));
+        const a = 0.35 + Math.abs(Math.sin(time * 2 + i)) * 0.65;
+        ctx.fillStyle = `rgba(254, 249, 195, ${a.toFixed(2)})`;
+        ctx.fillRect(sx, sy, (i % 4 === 0) ? 2 : 1, (i % 4 === 0) ? 2 : 1);
+      }
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.72)';
+      const drawCloud = (cx, cy, sc) => {
+        ctx.beginPath();
+        ctx.arc(cx - 22 * sc, cy + 4 * sc, 14 * sc, 0, Math.PI * 2);
+        ctx.arc(cx - 4 * sc, cy - 4 * sc, 19 * sc, 0, Math.PI * 2);
+        ctx.arc(cx + 18 * sc, cy + 2 * sc, 15 * sc, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawCloud(((time * 10) % (W + 140)) - 70, H * 0.24, 1.0);
+      drawCloud(((time * 6 + 220) % (W + 140)) - 70, H * 0.33, 0.72);
+    }
+
     if (biome.id === 'ABYSS_OCEAN') {
       ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
       ctx.lineWidth = 2;
-      for (let i = 0; i < 6; i++) {
-        const wy = horizonY + 12 + i * 14;
-        const wx = ((time * 18 + i * 75) % (W + 80)) - 40;
+      for (let i = 0; i < 4; i++) {
+        const wy = horizonY + 14 + i * 18;
+        const wx = ((time * 18 + i * 95) % (W + 80)) - 40;
         ctx.beginPath();
         ctx.moveTo(wx, wy);
         ctx.quadraticCurveTo(wx + 22, wy - 3, wx + 44, wy);
         ctx.stroke();
       }
-    } else if (biome.id === 'CYBER_CITY' || biome.id === 'QUANTUM_NEXUS') {
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-      ctx.lineWidth = 1.2;
-      for (let gx = -120; gx <= W + 120; gx += 40) {
-        ctx.beginPath();
-        ctx.moveTo(W / 2 + (gx - W / 2) * 0.25, horizonY);
-        ctx.lineTo(gx, H);
-        ctx.stroke();
-      }
-      for (let gy = horizonY + 12; gy < H; gy += 16) {
-        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
-      }
-    } else {
-      const sway = Math.sin(time * 2.5) * 3.5;
-      ctx.strokeStyle = isDark ? 'rgba(71, 85, 105, 0.5)' : hexAlpha(biome.groundDark, 0.65);
+    } else if (biome.id !== 'CYBER_CITY' && biome.id !== 'QUANTUM_NEXUS') {
+      const sway = Math.sin(time * 2.4) * 3;
+      ctx.strokeStyle = isDark ? 'rgba(71, 85, 105, 0.45)' : hexAlpha(biome.groundDark, 0.6);
       ctx.lineWidth = 2;
       ctx.lineCap = 'round';
-      for (let gx = 12; gx < W; gx += 26) {
-        const gy = horizonY + 10 + ((gx * 7) % 36);
-        ctx.beginPath();
+      ctx.beginPath();
+      for (let gx = 16; gx < W; gx += 42) {
+        const gy = horizonY + 12 + ((gx * 7) % 34);
         ctx.moveTo(gx, gy + 8);
         ctx.quadraticCurveTo(gx + sway, gy, gx + sway * 1.4, gy - 4);
-        ctx.stroke();
       }
+      ctx.stroke();
     }
     ctx.restore();
   }

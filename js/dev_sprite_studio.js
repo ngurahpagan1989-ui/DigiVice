@@ -237,6 +237,24 @@
   };
 
   let studioRafId = null;
+  let studioFrameIndex = null;
+  let studioIndexLoading = false;
+
+  async function loadStudioFrameIndex() {
+    if (studioFrameIndex || studioIndexLoading) return studioFrameIndex;
+    studioIndexLoading = true;
+    try {
+      const res = await fetch('./js/sprite_studio_index.json?t=' + Date.now(), { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.framesByPack) {
+          studioFrameIndex = data.framesByPack;
+        }
+      }
+    } catch (_) {}
+    studioIndexLoading = false;
+    return studioFrameIndex;
+  }
 
   function stopStudioPreviewLoop() {
     if (studioRafId !== null && typeof cancelAnimationFrame === 'function') {
@@ -279,7 +297,10 @@
   function getPackAllFrames(pack) {
     if (!pack) return [];
     if (Array.isArray(pack.allFrames) && pack.allFrames.length > 0) return pack.allFrames;
-    // Jika allFrames kosong, kumpulkan unik dari seluruh pose & defaultFrame
+    if (studioFrameIndex && Array.isArray(studioFrameIndex[pack.id]) && studioFrameIndex[pack.id].length > 0) {
+      return studioFrameIndex[pack.id];
+    }
+    // Jika index studio belum termuat, kumpulkan unik dari seluruh pose & defaultFrame
     const seen = new Set();
     const list = [];
     const pushPath = (src) => {
@@ -303,7 +324,7 @@
     const modal = document.getElementById('spriteStudioModal');
     if (!modal) return;
     modal.classList.remove('hidden');
-    detectLocalDevServer().then(() => renderStudioContent());
+    Promise.all([detectLocalDevServer(), loadStudioFrameIndex()]).then(() => renderStudioContent());
     renderStudioContent();
   }
 
@@ -851,6 +872,8 @@
           const data = await res.json();
           if (!res.ok || !data.ok) throw new Error(data.error || 'Gagal rescan');
           ASSETS.applyManifest(data.manifest);
+          studioFrameIndex = null;
+          await loadStudioFrameIndex();
           studioState.dirty = false;
           const addedTxt = data.addedPacks && data.addedPacks.length ? ` Folder baru: ${data.addedPacks.join(', ')}!` : ' Semua folder sudah sinkron.';
           studioState.feedback = `✅ Rescan selesai (${Object.keys(data.manifest.packs).length} pack).${addedTxt}`;

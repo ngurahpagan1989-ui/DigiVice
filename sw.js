@@ -7,21 +7,21 @@
  *   saat offline.
  * - Aset statis berat (sprites/*.png, icons/*.png): Stale-While-Revalidate.
  */
-const CACHE_NAME = 'digipulse-d3-pro-v8';
+const CACHE_NAME = 'digipulse-d3-pro-v11';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './css/offline_fallback.css?v=8',
-  './js/digimon_catalog.js?v=8',
-  './js/sprite_manifest.js?v=8',
-  './js/sprite_assets.js?v=8',
-  './js/sprite_engine.js?v=8',
-  './js/hd_renderer.js?v=8',
-  './js/audio_engine.js?v=8',
-  './js/online_link.js?v=8',
-  './js/game_engine.js?v=8',
-  './js/dev_sprite_studio.js?v=8',
+  './css/offline_fallback.css?v=11',
+  './js/digimon_catalog.js?v=11',
+  './js/sprite_manifest.js?v=11',
+  './js/sprite_assets.js?v=11',
+  './js/sprite_engine.js?v=11',
+  './js/hd_renderer.js?v=11',
+  './js/audio_engine.js?v=11',
+  './js/online_link.js?v=11',
+  './js/game_engine.js?v=11',
+  './js/dev_sprite_studio.js?v=11',
   './sprites/agumon/agumon_3.png',
   './sprites/agumon/agumon_shadow_1.png',
   './sprites/agu/agu_3.png',
@@ -100,7 +100,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Aset gambar (sprites/*.png, icons/*.png) & CDN: Stale-While-Revalidate
+  // 3. Sprite PNG on-demand (10.000+ file): gunakan network/HTTP cache standar
+  // agar tidak memenuhi kuota Cache Storage HP (khususnya Safari iOS), dengan fallback cache offline
+  if (isSameOrigin && /\/sprites\//i.test(url.pathname)) {
+    event.respondWith(
+      fetch(req).catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // 4. Aset ikon & CDN: Stale-While-Revalidate
   event.respondWith(
     caches.match(req).then((cached) => {
       const fetchPromise = fetch(req)

@@ -1035,41 +1035,53 @@
     });
   }
 
+  let toolbarCacheCanvas = null;
+  let toolbarCacheKey = '';
+
   function drawToolbars() {
     if (isHiResCanvas()) {
-      ctx.save();
-      // Frosted dark glass top & bottom icon docks
-      ctx.fillStyle = 'rgba(7, 11, 22, 0.72)';
-      ctx.fillRect(0, 0, W * S, 40);
-      ctx.fillRect(0, H * S - 40, W * S, 40);
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
-      ctx.fillRect(0, 39, W * S, 1.5);
-      ctx.fillRect(0, H * S - 40, W * S, 1.5);
+      const key = `${W * S}x${H * S}_${ui.selectedIcon}`;
+      if (toolbarCacheKey !== key || !toolbarCacheCanvas) {
+        if (!toolbarCacheCanvas) toolbarCacheCanvas = document.createElement('canvas');
+        toolbarCacheCanvas.width = W * S;
+        toolbarCacheCanvas.height = H * S;
+        const tctx = toolbarCacheCanvas.getContext('2d');
+        tctx.clearRect(0, 0, W * S, H * S);
 
-      const drawDockItem = (idx, cx, cy) => {
-        const active = ui.selectedIcon === idx;
-        if (active) {
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.30)';
-          ctx.strokeStyle = '#38bdf8';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.roundRect(cx - 46, cy - 16, 92, 32, 10);
-          ctx.fill(); ctx.stroke();
-        }
-        ctx.font = '18px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(MENU_ICONS[idx].emoji, cx - 22, cy);
-        ctx.font = '800 10.5px "Inter", sans-serif';
-        ctx.fillStyle = active ? '#fde047' : '#e2e8f0';
-        ctx.textAlign = 'left';
-        ctx.fillText(MENU_ICONS[idx].label.slice(0, 7), cx - 7, cy + 1);
-      };
+        // Frosted dark glass top & bottom icon docks (hanya digambar ulang saat pilihan ikon berubah!)
+        tctx.fillStyle = 'rgba(7, 11, 22, 0.72)';
+        tctx.fillRect(0, 0, W * S, 40);
+        tctx.fillRect(0, H * S - 40, W * S, 40);
+        tctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+        tctx.fillRect(0, 39, W * S, 1.5);
+        tctx.fillRect(0, H * S - 40, W * S, 1.5);
 
-      for (let i = 0; i < 4; i++) drawDockItem(i, 60 + i * 120, 20);
-      for (let i = 4; i < 8; i++) drawDockItem(i, 60 + (i - 4) * 120, H * S - 20);
-      ctx.restore();
+        const drawDockItem = (idx, cx, cy) => {
+          const active = ui.selectedIcon === idx;
+          if (active) {
+            tctx.fillStyle = 'rgba(56, 189, 248, 0.30)';
+            tctx.strokeStyle = '#38bdf8';
+            tctx.lineWidth = 2;
+            tctx.beginPath();
+            tctx.roundRect(cx - 46, cy - 16, 92, 32, 10);
+            tctx.fill(); tctx.stroke();
+          }
+          tctx.font = '18px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+          tctx.textAlign = 'center';
+          tctx.textBaseline = 'middle';
+          tctx.fillStyle = '#ffffff';
+          tctx.fillText(MENU_ICONS[idx].emoji, cx - 22, cy);
+          tctx.font = '800 10.5px "Inter", sans-serif';
+          tctx.fillStyle = active ? '#fde047' : '#e2e8f0';
+          tctx.textAlign = 'left';
+          tctx.fillText(MENU_ICONS[idx].label.slice(0, 7), cx - 7, cy + 1);
+        };
+
+        for (let i = 0; i < 4; i++) drawDockItem(i, 60 + i * 120, 20);
+        for (let i = 4; i < 8; i++) drawDockItem(i, 60 + (i - 4) * 120, H * S - 20);
+        toolbarCacheKey = key;
+      }
+      ctx.drawImage(toolbarCacheCanvas, 0, 0);
       return;
     }
 
@@ -1278,7 +1290,7 @@
 
     const isNew = unlockDigidex(nextSp.id);
     ui.mode = 'EVOLVING';
-    ui.animTimer = 95;
+    ui.animTimer = 68;
     SFX.playEvolution();
     setTimeout(() => SFX.playDigimonCry(nextSp), 720);
     triggerHaptic([60, 40, 60, 40, 130]);
@@ -1364,7 +1376,7 @@
         break;
       case 'FLUSH':
         ui.mode = 'FLUSHING';
-        ui.animTimer = 46;
+        ui.animTimer = 32;
         state.pet.poopCount = 0;
         state.pet.mood = Math.min(5, (state.pet.mood || 3) + 1);
         SFX.playSplash();
@@ -1439,7 +1451,7 @@
       setPartnerSpeech('Manis banget! Ikatan kita melonjak drastis!');
     }
     ui.mode = 'EATING';
-    ui.animTimer = 54;
+    ui.animTimer = 36;
     SFX.playCrunch();
     setTimeout(() => SFX.playHappy(), 240);
     saveGame();
@@ -1460,7 +1472,7 @@
     const p = state.pet;
     ui.targetHit = success;
     ui.mode = 'TRAIN_RESULT';
-    ui.animTimer = 70;
+    ui.animTimer = 45;
     p.weight = Math.max(5, p.weight - 1);
 
     if (success) {
@@ -1621,11 +1633,17 @@
 
   function startBattle(isBoss, enemySpecies, enemyName, enemyHp, enemyAtk, bitsReward, onlineMeta = null) {
     const stats = getPetCombatStats();
-    // Scale enemy HP & ATK cleanly so battles always feature exciting multi-turn exchanges!
-    const minEnemyHp = isBoss ? Math.round(stats.atk * 4.2) : Math.round(stats.atk * 2.5);
-    const finalEnemyHp = Math.max(enemyHp, minEnemyHp);
-    const maxFairEnemyAtk = Math.max(6, Math.round(stats.hp * (isBoss ? 0.30 : 0.24)));
-    const finalEnemyAtk = Math.min(Math.max(5, enemyAtk), maxFairEnemyAtk);
+    const mySp = getActiveSpecies();
+    // Rebalanced scaling agar setiap duel berlangsung seru 3–5 ronde (Wild) & 5–7 ronde (Boss) — tidak pernah 1-hit KO!
+    const minEnemyHp = isBoss
+      ? Math.round(stats.atk * 5.2 + stats.hp * 0.35)
+      : Math.round(stats.atk * 3.4 + stats.hp * 0.22);
+    const finalEnemyHp = Math.max(Math.round(enemyHp * (isBoss ? 1.35 : 1.2)), minEnemyHp);
+    const enemyDef = Math.max(8, Math.round(((enemySpecies && enemySpecies.def) || (stats.def * 0.85)) * (isBoss ? 1.15 : 0.95)));
+
+    const minFairEnemyAtk = Math.max(8, Math.round(stats.hp * (isBoss ? 0.22 : 0.17)));
+    const maxFairEnemyAtk = Math.max(12, Math.round(stats.hp * (isBoss ? 0.34 : 0.27)));
+    const finalEnemyAtk = Math.min(maxFairEnemyAtk, Math.max(minFairEnemyAtk, Math.round(enemyAtk * (isBoss ? 1.15 : 1.02))));
 
     SFX.setBgmTheme('BATTLE');
     ui.mode = 'BATTLE_INTRO';
@@ -1639,19 +1657,23 @@
       enemyMaxHp: finalEnemyHp,
       displayEnemyHp: finalEnemyHp,
       enemyAtk: finalEnemyAtk,
+      enemyDef,
       enemyAttr: enemySpecies ? enemySpecies.attr : 'VIRUS',
+      enemySpecial: false,
+      enemyGuarded: false,
       bitsReward,
       playerHp: stats.hp,
       playerMaxHp: stats.hp,
       displayPlayerHp: stats.hp,
-      introTimer: 76,
-      introMax: 76,
-      shakeTimer: 3.4,
+      playerStage: mySp ? mySp.stage : state.pet.stage,
+      introTimer: 42,
+      introMax: 42,
+      shakeTimer: 2.2,
       shakeBoost: 0,
       turnCount: 1,
       turnPhase: 'PLAYER_CHARGE',
-      phaseTimer: 38,
-      phaseMax: 38,
+      phaseTimer: 20,
+      phaseMax: 20,
       hitStop: 0,
       shotX: 38,
       isSuperShot: false,
@@ -1715,7 +1737,7 @@
 
     // During Beam Clash, pressing B/C/Shake pushes the beam toward the enemy!
     if (b.turnPhase === 'BEAM_CLASH') {
-      b.clashPos = Math.min(92, b.clashPos + 7.5);
+      b.clashPos = Math.min(92, b.clashPos + 6.2);
       SFX.playClashSpark();
       triggerHaptic(14);
       spawnParticles(30 + b.clashPos, 60, 'SPARK', 4, '#fde047');
@@ -1723,8 +1745,8 @@
     }
 
     if (b.turnPhase !== 'ENEMY_SHOT' || b.guarded || b.parried) return;
-    if (b.shotX >= 32 && b.shotX <= 76) {
-      if (b.shotX <= 52) {
+    if (b.shotX >= 34 && b.shotX <= 72) {
+      if (b.shotX <= 50) {
         b.parried = true;
         b.barrierTimer = 36;
         b.barrierParry = true;
@@ -1807,7 +1829,7 @@
     }
 
     ui.mode = 'BATTLE_END';
-    ui.animTimer = 210;
+    ui.animTimer = 140;
     SFX.playVictory();
     SFX.setBgmTheme('HOME');
     saveGame();
@@ -1825,7 +1847,7 @@
     b.resultWin = false;
     b.rewardLines = ['KALAH...', 'LATIHAN LAGI!'];
     ui.mode = 'BATTLE_END';
-    ui.animTimer = 185;
+    ui.animTimer = 120;
     SFX.beepCancel();
     SFX.setBgmTheme('HOME');
     setPartnerSpeech('Aduh kalah... ayo latihan & makan dulu lalu balas!');
@@ -1839,69 +1861,116 @@
     const mySp = getActiveSpecies();
     const attrMult = getAttributeMultiplier(p.attr, b.enemyAttr);
     const isSuper = b.isSuperShot;
-    const isCrit = isSuper || bonusMult > 1.2 || Math.random() < (0.14 + (p.bondLevel || 1) * 0.02);
-    const dmg = Math.max(4, Math.round(stats.atk * (0.95 + (b.shakeBoost / 100) * 0.55) * attrMult * (isCrit ? 1.38 : 1.0) * bonusMult));
+    const isCrit = bonusMult > 1.2 || Math.random() < (0.14 + (p.bondLevel || 1) * 0.018);
+
+    // Hitung DEF musuh & peluang Enemy Guard agar musuh terasa tangguh dan cerdas!
+    const defFactor = 100 / (100 + (b.enemyDef || 12) * 0.70);
+    const shakeFactor = 0.80 + (b.shakeBoost / 100) * 0.30;
+    const enemyGuarded = !isSuper && !forcedLabel && Math.random() < (b.isBoss ? 0.24 : 0.16);
+    b.enemyGuarded = enemyGuarded;
+
+    let dmg = Math.max(
+      4,
+      Math.round(
+        stats.atk *
+        shakeFactor *
+        defFactor *
+        attrMult *
+        (isSuper ? 1.15 : 1.0) *
+        (isCrit ? 1.26 : 1.0) *
+        (enemyGuarded ? 0.65 : 1.0) *
+        bonusMult
+      )
+    );
+
+    // Anti 1-Hit KO pada Turn 1 agar musuh selalu sempat bertarung & membalas!
+    if (b.turnCount === 1) {
+      const turn1Cap = Math.max(8, Math.round(b.enemyMaxHp * (b.isBoss ? 0.28 : 0.42)));
+      dmg = Math.min(dmg, turn1Cap);
+    }
+
+    if (isSuper) {
+      b.shakeBoost = Math.max(0, b.shakeBoost - 65);
+    }
 
     b.enemyHp = Math.max(0, b.enemyHp - dmg);
-    b.hitFlashE = 24;
-    b.knockE = isCrit ? 20 : 13;
-    b.hitStop = isCrit ? 7 : 4;
+    b.hitFlashE = enemyGuarded ? 10 : 18;
+    b.knockE = enemyGuarded ? 6 : (isCrit || isSuper ? 18 : 12);
+    b.hitStop = enemyGuarded ? 2 : (isCrit || isSuper ? 4 : 2);
     b.impactPos = { x: 122, y: 60 };
-    b.impactColors = mySp ? mySp.palette : ['#f97316', '#fde047', '#ffffff'];
-    b.impactCrit = isCrit;
-    ui.screenShake = isCrit ? 14 : 8;
+    b.impactColors = enemyGuarded ? ['#38bdf8', '#e2e8f0', '#ffffff'] : (mySp ? mySp.palette : ['#f97316', '#fde047', '#ffffff']);
+    b.impactCrit = (isCrit || isSuper) && !enemyGuarded;
+    ui.screenShake = enemyGuarded ? 3 : (isCrit || isSuper ? 10 : 6);
 
-    spawnParticles(122, 58, 'SPARK', isCrit ? 22 : 12, isCrit ? '#fde047' : b.impactColors[0]);
-    const dmgLabel = (forcedLabel ? forcedLabel + ' ' : (isSuper ? 'SUPER! ' : (isCrit ? 'CRIT! ' : ''))) + '-' + dmg;
-    spawnFloatingText(112, 34, dmgLabel, isCrit ? '#fde047' : '#ffffff');
-    if (isCrit) { SFX.playCrit(); setTimeout(() => SFX.playExplosion(), 70); }
+    spawnParticles(122, 58, 'SPARK', enemyGuarded ? 8 : (isCrit || isSuper ? 16 : 10), enemyGuarded ? '#38bdf8' : (isCrit ? '#fde047' : b.impactColors[0]));
+    const dmgLabel = enemyGuarded
+      ? ('🛡️ GUARD -' + dmg)
+      : ((forcedLabel ? forcedLabel + ' ' : (isSuper ? 'SUPER! ' : (isCrit ? 'CRIT! ' : ''))) + '-' + dmg);
+    spawnFloatingText(112, 34, dmgLabel, enemyGuarded ? '#38bdf8' : (isCrit || isSuper ? '#fde047' : '#ffffff'));
+    if (enemyGuarded) SFX.playGuard();
+    else if (isCrit || isSuper) { SFX.playCrit(); setTimeout(() => SFX.playExplosion(), 70); }
     else SFX.playExplosion();
-    triggerHaptic(isCrit ? [45, 25, 65] : 35);
+    triggerHaptic(enemyGuarded ? 20 : (isCrit || isSuper ? [45, 25, 65] : 35));
 
-    enterBattlePhase('IMPACT_PLAYER', isCrit ? 48 : 40);
+    enterBattlePhase('IMPACT_PLAYER', isCrit || isSuper ? 24 : 20);
   }
 
   function applyEnemyHitToPlayer(bonusMult = 1.0) {
     const b = ui.battle;
+    const p = state.pet;
     const stats = getPetCombatStats();
-    let dmg = Math.round(b.enemyAtk * bonusMult);
+    const enemyAttrMult = getAttributeMultiplier(b.enemyAttr, p.attr);
+    const enemyCrit = !b.guarded && !b.parried && Math.random() < (b.isBoss ? 0.22 : 0.14);
+    const playerDefFactor = 100 / (100 + stats.def * 0.55);
+    let dmg = Math.max(
+      4,
+      Math.round(
+        b.enemyAtk *
+        playerDefFactor *
+        enemyAttrMult *
+        (b.enemySpecial ? 1.38 : 1.0) *
+        (enemyCrit ? 1.22 : 1.0) *
+        bonusMult
+      )
+    );
 
     if (b.parried) {
       dmg = Math.max(1, Math.round(dmg * 0.18));
-      const counter = Math.round(stats.atk * 0.72);
+      const counter = Math.min(Math.round(b.enemyMaxHp * 0.28), Math.max(6, Math.round(stats.atk * 0.65)));
       b.enemyHp = Math.max(0, b.enemyHp - counter);
       b.hitFlashE = 18;
       b.knockE = 14;
       spawnParticles(120, 58, 'SPARK', 16, '#fde047');
       spawnFloatingText(114, 34, 'COUNTER -' + counter + '!', '#38bdf8');
     } else if (b.guarded) {
-      dmg = Math.max(1, Math.round(dmg * 0.42));
+      dmg = Math.max(2, Math.round(dmg * 0.45));
     }
 
     b.playerHp = Math.max(0, b.playerHp - dmg);
-    b.hitFlashP = b.guarded || b.parried ? 10 : 22;
-    b.knockP = b.parried ? 4 : (b.guarded ? 7 : 15);
-    b.hitStop = b.parried ? 6 : 4;
+    b.hitFlashP = b.guarded || b.parried ? 8 : 16;
+    b.knockP = b.parried ? 4 : (b.guarded ? 7 : 13);
+    b.hitStop = b.parried || enemyCrit || b.enemySpecial ? 3 : 2;
     b.impactPos = { x: 28, y: 60 };
     b.impactColors = b.parried ? ['#fde047', '#38bdf8', '#ffffff'] : (b.enemySpecies ? b.enemySpecies.palette : ['#a855f7', '#f43f5e', '#fde047']);
-    b.impactCrit = !b.guarded && !b.parried;
-    ui.screenShake = b.guarded ? 3 : 10;
+    b.impactCrit = !b.guarded && !b.parried && (enemyCrit || b.enemySpecial);
+    ui.screenShake = b.guarded ? 3 : (b.enemySpecial || enemyCrit ? 10 : 7);
 
-    spawnParticles(28, 58, 'SPARK', b.guarded ? 8 : 16, b.parried ? '#fde047' : '#fb7185');
-    spawnFloatingText(30, 34, (b.guarded ? 'BLOCK ' : '') + '-' + dmg, b.parried ? '#fde047' : '#fb7185');
+    spawnParticles(28, 58, 'SPARK', b.guarded ? 6 : (b.enemySpecial ? 16 : 12), b.parried ? '#fde047' : '#fb7185');
+    const prefix = b.parried ? 'PARRY ' : (b.guarded ? 'BLOCK ' : (b.enemySpecial ? 'SPECIAL! ' : (enemyCrit ? 'CRIT! ' : '')));
+    spawnFloatingText(30, 34, prefix + '-' + dmg, b.parried ? '#fde047' : '#fb7185');
     SFX.playExplosion();
     triggerHaptic(b.guarded ? 20 : 45);
 
-    enterBattlePhase('IMPACT_ENEMY', 42);
+    enterBattlePhase('IMPACT_ENEMY', 22);
   }
 
   function updateBattleFight() {
     const b = ui.battle;
     const mySp = getActiveSpecies();
 
-    // Smooth trailing HP bar animation!
-    if (b.displayEnemyHp > b.enemyHp) b.displayEnemyHp = Math.max(b.enemyHp, b.displayEnemyHp - Math.max(0.6, (b.displayEnemyHp - b.enemyHp) * 0.12));
-    if (b.displayPlayerHp > b.playerHp) b.displayPlayerHp = Math.max(b.playerHp, b.displayPlayerHp - Math.max(0.6, (b.displayPlayerHp - b.playerHp) * 0.12));
+    // Smooth & snappy trailing HP bar animation!
+    if (b.displayEnemyHp > b.enemyHp) b.displayEnemyHp = Math.max(b.enemyHp, b.displayEnemyHp - Math.max(1.2, (b.displayEnemyHp - b.enemyHp) * 0.22));
+    if (b.displayPlayerHp > b.playerHp) b.displayPlayerHp = Math.max(b.playerHp, b.displayPlayerHp - Math.max(1.2, (b.displayPlayerHp - b.playerHp) * 0.22));
 
     // Smooth decay of hit flashes, barrier dome, lunges & knockbacks
     if (b.hitFlashP > 0) b.hitFlashP--;
@@ -1930,15 +1999,15 @@
           b.specialUsed = true;
           b.isBeamShot = true;
           SFX.playSpecialCutIn();
-          if (mySp) setTimeout(() => SFX.playDigimonCry(mySp), 180);
+          if (mySp) setTimeout(() => SFX.playDigimonCry(mySp), 120);
           setPartnerSpeech(`⚡ ${mySp ? mySp.fullName : state.pet.name} melepaskan ${mySp ? mySp.skill : 'MEGA BLAST'}!`);
-          enterBattlePhase('SKILL_CUTIN', 56);
+          enterBattlePhase('SKILL_CUTIN', 32);
         } else {
           b.isBeamShot = false;
           b.shotX = 36;
           b.lungeP = 12;
           SFX.playBeamFire();
-          enterBattlePhase('PLAYER_SHOT', 38);
+          enterBattlePhase('PLAYER_SHOT', 26);
         }
       }
       return;
@@ -1951,7 +2020,7 @@
         b.shotX = 38;
         b.lungeP = 14;
         SFX.playBeamFire();
-        enterBattlePhase('PLAYER_SHOT', 38);
+        enterBattlePhase('PLAYER_SHOT', 24);
       }
       return;
     }
@@ -1964,16 +2033,16 @@
         if (frameCount % 3 === 0) spawnParticles(b.shotX, 60, 'SPARK', 2, '#fde047');
         if (b.phaseTimer <= 0) applyPlayerHitToEnemy(1.18);
       } else {
-        b.shotX += 2.2;
+        b.shotX += 3.4;
         if (frameCount % 4 === 0) spawnParticles(b.shotX - 6, 60, 'SPARK', 1, mySp ? mySp.palette[1] : '#fde047');
 
-        // Epic Beam Clash Event! Triggers once on Turn 2+ (guaranteed on Boss, 40% on wild if enemy healthy)
+        // Epic Beam Clash Event! Triggers once on Turn 2+ (guaranteed on Boss, 55% on wild if enemy healthy)
         if (!b.clashTriggered && b.shotX >= 74 && b.enemyHp > b.enemyMaxHp * 0.25 && (b.isBoss || (b.turnCount >= 2 && Math.random() < 0.55))) {
           b.clashTriggered = true;
           b.clashPos = 50;
           SFX.playSpecialCutIn();
           setPartnerSpeech('💥 ADU BEAM! Cepat tekan B / SHAKE bertubi-tubi untuk mendorong musuh!');
-          enterBattlePhase('BEAM_CLASH', 128);
+          enterBattlePhase('BEAM_CLASH', 96);
           return;
         }
 
@@ -1987,8 +2056,8 @@
     // --- PHASE 2B: INTERACTIVE ANIME BEAM CLASH! ---
     if (b.turnPhase === 'BEAM_CLASH') {
       b.phaseTimer--;
-      // Enemy pushes back steadily
-      b.clashPos = Math.max(12, b.clashPos - (b.isBoss ? 0.36 : 0.28));
+      // Enemy pushes back steadily (lebih menantang!)
+      b.clashPos = Math.max(12, b.clashPos - (b.isBoss ? 0.56 : 0.44));
       if (frameCount % 6 === 0) {
         SFX.playClashSpark();
         spawnParticles(30 + b.clashPos, 60, 'SPARK', 3, '#ffffff');
@@ -1996,11 +2065,11 @@
       ui.screenShake = 2;
 
       if (b.clashPos >= 88 || (b.phaseTimer <= 0 && b.clashPos >= 50)) {
-        applyPlayerHitToEnemy(1.55, 'CLASH WIN!');
+        applyPlayerHitToEnemy(1.32, 'CLASH WIN!');
       } else if (b.clashPos <= 14 || b.phaseTimer <= 0) {
         b.guarded = false;
         b.parried = false;
-        applyEnemyHitToPlayer(1.15);
+        applyEnemyHitToPlayer(1.22);
       }
       return;
     }
@@ -2012,9 +2081,9 @@
         if (b.enemyHp <= 0) {
           b.koWinner = 'PLAYER';
           SFX.playKODissolve();
-          enterBattlePhase('KO_FINISHER', 74);
+          enterBattlePhase('KO_FINISHER', 44);
         } else {
-          enterBattlePhase('TURN_PAUSE', 28);
+          enterBattlePhase('TURN_PAUSE', 12);
         }
       }
       return;
@@ -2027,8 +2096,11 @@
         SFX.playChargeUp();
         b.guarded = false;
         b.parried = false;
-        setPartnerSpeech(`⚠️ ${b.enemyName} mengisi serangan! Siap tekan C / B untuk GUARD / PARRY!`);
-        enterBattlePhase('ENEMY_CHARGE', 48);
+        b.enemySpecial = b.isBoss ? (b.turnCount % 2 === 0) : (b.turnCount % 3 === 0);
+        setPartnerSpeech(b.enemySpecial
+          ? `🔥 AWAS! ${b.enemyName} mengisi JURUS SPESIAL! Wajib tekan C / B untuk GUARD / PARRY!`
+          : `⚠️ ${b.enemyName} mengisi serangan! Siap tekan C / B untuk GUARD / PARRY!`);
+        enterBattlePhase('ENEMY_CHARGE', b.enemySpecial ? 22 : 24);
       }
       return;
     }
@@ -2037,18 +2109,36 @@
     if (b.turnPhase === 'ENEMY_CHARGE') {
       b.phaseTimer--;
       if (b.phaseTimer <= 0) {
+        if (b.enemySpecial) {
+          SFX.playSpecialCutIn();
+          if (b.enemySpecies) setTimeout(() => SFX.playDigimonCry(b.enemySpecies), 120);
+          enterBattlePhase('ENEMY_SKILL_CUTIN', 30);
+        } else {
+          b.shotX = 112;
+          b.lungeE = 12;
+          SFX.playBeamFire();
+          enterBattlePhase('ENEMY_SHOT', 36);
+        }
+      }
+      return;
+    }
+
+    // --- PHASE 5B: ENEMY SPECIAL SKILL CUT-IN ---
+    if (b.turnPhase === 'ENEMY_SKILL_CUTIN') {
+      b.phaseTimer--;
+      if (b.phaseTimer <= 0) {
         b.shotX = 112;
-        b.lungeE = 12;
+        b.lungeE = 15;
         SFX.playBeamFire();
-        enterBattlePhase('ENEMY_SHOT', 45);
+        enterBattlePhase('ENEMY_SHOT', 36);
       }
       return;
     }
 
     // --- PHASE 6: ENEMY PROJECTILE (WITH FAIR GUARD / PARRY WINDOW!) ---
     if (b.turnPhase === 'ENEMY_SHOT') {
-      b.shotX -= 2.1;
-      if (frameCount % 4 === 0) spawnParticles(b.shotX + 6, 60, 'SPARK', 1, '#f43f5e');
+      b.shotX -= b.enemySpecial ? 2.95 : 2.65;
+      if (frameCount % 4 === 0) spawnParticles(b.shotX + 6, 60, 'SPARK', b.enemySpecial ? 2 : 1, b.enemySpecial ? '#fde047' : '#f43f5e');
       if (b.shotX <= 34) {
         applyEnemyHitToPlayer(1.0);
       }
@@ -2062,15 +2152,16 @@
         if (b.playerHp <= 0) {
           b.koWinner = 'ENEMY';
           SFX.playKODissolve();
-          enterBattlePhase('KO_FINISHER', 74);
+          enterBattlePhase('KO_FINISHER', 44);
         } else if (b.enemyHp <= 0) {
           b.koWinner = 'PLAYER';
           SFX.playKODissolve();
-          enterBattlePhase('KO_FINISHER', 74);
+          enterBattlePhase('KO_FINISHER', 44);
         } else {
           b.turnCount++;
-          b.shakeBoost = Math.min(100, b.shakeBoost + 35);
-          enterBattlePhase('TURN_PAUSE_P', 24);
+          b.enemySpecial = false;
+          b.shakeBoost = Math.min(100, b.shakeBoost + 22);
+          enterBattlePhase('TURN_PAUSE_P', 10);
         }
       }
       return;
@@ -2080,14 +2171,14 @@
     if (b.turnPhase === 'TURN_PAUSE_P') {
       b.phaseTimer--;
       if (b.phaseTimer <= 0) {
-        enterBattlePhase('PLAYER_CHARGE', 38);
+        enterBattlePhase('PLAYER_CHARGE', 20);
       }
       return;
     }
 
     // --- PHASE 8A: CAPTURE RING THROW ---
     if (b.turnPhase === 'CAPTURE_THROW') {
-      b.shotX += 2.6;
+      b.shotX += 3.6;
       if (b.shotX >= 114) {
         const hpRatio = b.enemyHp / b.enemyMaxHp;
         const ampBonus = (state.inventory.SCAN_AMP || 0) > 0 ? 0.25 : 0;
@@ -2095,7 +2186,7 @@
         b.captureSuccess = Math.random() < chance;
         b.capturePulse = 1;
         SFX.playScanPulse(1);
-        enterBattlePhase('CAPTURE_LOCK', 96);
+        enterBattlePhase('CAPTURE_LOCK', 66);
       }
       return;
     }
@@ -2104,8 +2195,8 @@
     if (b.turnPhase === 'CAPTURE_LOCK') {
       b.phaseTimer--;
       const elapsed = b.phaseMax - b.phaseTimer;
-      if (elapsed === 32) { b.capturePulse = 2; SFX.playScanPulse(2); triggerHaptic(18); }
-      if (elapsed === 64) { b.capturePulse = 3; SFX.playScanPulse(3); triggerHaptic(22); }
+      if (elapsed === 22) { b.capturePulse = 2; SFX.playScanPulse(2); triggerHaptic(18); }
+      if (elapsed === 44) { b.capturePulse = 3; SFX.playScanPulse(3); triggerHaptic(22); }
       if (b.phaseTimer <= 0) {
         if (b.captureSuccess) {
           b.captured = true;
@@ -2117,7 +2208,7 @@
           spawnParticles(122, 58, 'SPARK', 14, '#fb7185');
           spawnFloatingText(112, 34, 'LOLOS!', '#fb7185');
           SFX.beepCancel();
-          enterBattlePhase('ENEMY_CHARGE', 44);
+          enterBattlePhase('ENEMY_CHARGE', 26);
         }
       }
       return;
@@ -2182,10 +2273,27 @@
   let lastFrameTime = performance.now();
   let currentNowMs = lastFrameTime;
 
+  const MODAL_PAUSE_IDS = ['labModal', 'onlineModal', 'spriteStudioModal', 'scanModal', 'devModal', 'inspectorModal', 'starterModal', 'adminPinModal'];
+
+  function isAnyFullModalOpen() {
+    for (let i = 0; i < MODAL_PAUSE_IDS.length; i++) {
+      const el = document.getElementById(MODAL_PAUSE_IDS[i]);
+      if (el && !el.classList.contains('hidden')) return true;
+    }
+    return false;
+  }
+
   function updateAndRender(now) {
     const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
     currentNowMs = now;
+
+    // Hemat CPU/GPU HP: jangan gambar ulang canvas 480x360 saat modal penuh menutupi layar!
+    if (isAnyFullModalOpen()) {
+      requestAnimationFrame(updateAndRender);
+      return;
+    }
+
     frameCount++;
 
     updatePetAI();
@@ -2265,7 +2373,7 @@
       ui.battle.shakeTimer = Math.max(0, ui.battle.shakeTimer - dt);
       if (ui.battle.shakeTimer <= 0) {
         ui.mode = 'BATTLE_FIGHT';
-        enterBattlePhase('PLAYER_CHARGE', 38);
+        enterBattlePhase('PLAYER_CHARGE', 20);
       }
     } else if (ui.mode === 'BATTLE_FIGHT') {
       updateBattleFight();
@@ -2745,11 +2853,11 @@
       drawText('💥 TAP B / SHAKE CEPAT!', 80, 102, 'center', '#fde047');
     } else if (b.turnPhase === 'ENEMY_SHOT') {
       // Visual Guard Window Ring indicator when projectile enters Guard/Parry range!
-      const inGuardRange = b.shotX >= 32 && b.shotX <= 76;
+      const inGuardRange = b.shotX >= 34 && b.shotX <= 72;
       if (inGuardRange && hd && !b.guarded && !b.parried) {
         ctx.save();
-        ctx.strokeStyle = b.shotX <= 52 ? 'rgba(253, 224, 71, 0.85)' : 'rgba(56, 189, 248, 0.72)';
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = b.shotX <= 50 ? 'rgba(253, 224, 71, 0.90)' : 'rgba(56, 189, 248, 0.75)';
+        ctx.lineWidth = b.shotX <= 50 ? 4 : 3;
         ctx.beginPath();
         ctx.arc(36 * S, 62 * S, 48, 0, Math.PI * 2);
         ctx.stroke();
@@ -2758,17 +2866,22 @@
       if (sprMode && SPR_ASSETS.drawAttackEffectSprite(ctx, b.enemySpecies, b.shotX * S, 60 * S, { nowMs: currentNowMs, flipX: true })) {
         // Proyektil musuh sprite piksel tajam dari folder sprites/
       } else if (hd) {
-        HD.drawProjectileWithTrail(ctx, 'FIREBALL', b.shotX * S, 60 * S, -1, 42, eColors, tSec);
+        HD.drawProjectileWithTrail(ctx, 'FIREBALL', b.shotX * S, 60 * S, -1, b.enemySpecial ? 52 : 42, eColors, tSec);
       } else {
         drawGameProp('FIREBALL', b.shotX, 56, 2, eColors, SPR.PROP_SPRITES.fireball);
       }
-      drawText(inGuardRange ? '🛡️ TEKAN C / B SEKARANG!' : 'BERSIAP BERTAHAN (C/B)!', 80, 102, 'center', inGuardRange ? '#fde047' : '#38bdf8');
+      drawText(
+        inGuardRange
+          ? (b.shotX <= 50 ? '⚡ PARRY SEKARANG (C/B)!' : '🛡️ GUARD SEKARANG (C/B)!')
+          : (b.enemySpecial ? '🔥 JURUS SPESIAL MUSUH!' : 'BERSIAP BERTAHAN (C/B)!'),
+        80, 102, 'center', inGuardRange ? '#fde047' : (b.enemySpecial ? '#fb7185' : '#38bdf8')
+      );
     } else if (b.turnPhase === 'IMPACT_PLAYER' || b.turnPhase === 'IMPACT_ENEMY') {
       const prog = 1 - b.phaseTimer / b.phaseMax;
       if (hd) {
         HD.drawShockwaveExplosion(ctx, b.impactPos.x * S, b.impactPos.y * S, prog, b.impactColors, b.impactCrit);
       }
-      drawText(b.turnPhase === 'IMPACT_PLAYER' ? '💥 TELAK!' : (b.parried ? '⚡ COUNTER PARRY!' : (b.guarded ? '🛡️ TERTAHAN!' : '💥 KENA SERANG!')), 80, 102, 'center', '#fde047');
+      drawText(b.turnPhase === 'IMPACT_PLAYER' ? (b.enemyGuarded ? '🛡️ MUSUH BERTAHAN!' : '💥 TELAK!') : (b.parried ? '⚡ COUNTER PARRY!' : (b.guarded ? '🛡️ TERTAHAN!' : '💥 KENA SERANG!')), 80, 102, 'center', '#fde047');
     } else if (b.turnPhase === 'CAPTURE_THROW') {
       const arcY = 58 - Math.sin(((b.shotX - 36) / 78) * Math.PI) * 26;
       drawGameProp('CAPTURE_RING', b.shotX, arcY, 1.9, ['#38bdf8', '#bae6fd', '#ffffff'], SPR.PROP_SPRITES.capture_ring);
@@ -2801,18 +2914,21 @@
       HD.drawBarrierDome(ctx, (pX + 18) * S, 64 * S, 54, b.barrierParry, tSec);
     }
 
-    // Full-Width Anime Special Skill Cut-In Overlay!
-    if (b.turnPhase === 'SKILL_CUTIN') {
+    // Full-Width Anime Special Skill Cut-In Overlay (Player & Enemy)!
+    if (b.turnPhase === 'SKILL_CUTIN' || b.turnPhase === 'ENEMY_SKILL_CUTIN') {
+      const isPlayerCut = b.turnPhase === 'SKILL_CUTIN';
+      const cutSp = isPlayerCut ? mySp : b.enemySpecies;
+      const cutSkill = cutSp ? cutSp.skill : (isPlayerCut ? 'MEGA BLAST' : 'DARK BLAST');
       const prog = 1 - b.phaseTimer / b.phaseMax;
       if (hd) {
-        HD.drawSkillCutIn(ctx, W * S, H * S, mySp, mySp ? mySp.skill : 'MEGA BLAST', prog, true, {
+        HD.drawSkillCutIn(ctx, W * S, H * S, cutSp, cutSkill, prog, isPlayerCut, {
           usePixelSprites: sprMode,
           nowMs: currentNowMs
         });
       } else {
-        drawPanel(6, 36, 148, 44, '#fde047');
-        drawText('SPECIAL BURST!', 80, 44, 'center', '#38bdf8');
-        drawText((mySp ? mySp.skill : 'MEGA BLAST') + '!', 80, 60, 'center', '#fde047');
+        drawPanel(6, 36, 148, 44, isPlayerCut ? '#fde047' : '#fb7185');
+        drawText(isPlayerCut ? 'SPECIAL BURST!' : 'ENEMY SPECIAL!', 80, 44, 'center', isPlayerCut ? '#38bdf8' : '#fb7185');
+        drawText(cutSkill + '!', 80, 60, 'center', '#fde047');
       }
     }
   }
@@ -4027,7 +4143,7 @@
       pressTimingStop();
     } else if (ui.mode === 'BATTLE_INTRO') {
       ui.battle.introTimer = Math.min(ui.battle.introTimer, 10);
-    } else if (ui.mode === 'BATTLE_END' && ui.animTimer < 175) {
+    } else if (ui.mode === 'BATTLE_END' && ui.animTimer < 118) {
       ui.mode = 'HOME';
       triggerEvolution(false);
     } else if (ui.mode === 'TRAINING' || ui.mode === 'BATTLE_SHAKE') {
@@ -4087,7 +4203,7 @@
     const y = ((e.clientY - rect.top) / rect.height) * H;
 
     if (ui.mode === 'MESSAGE' || ui.mode === 'BATTLE_INTRO') return handleButtonB();
-    if (ui.mode === 'BATTLE_END' && ui.animTimer < 175) return handleButtonB();
+    if (ui.mode === 'BATTLE_END' && ui.animTimer < 118) return handleButtonB();
     if (ui.mode === 'TIMING_GAME') return pressTimingStop();
     if (ui.mode === 'DODGE_GAME') {
       if (x < W / 2) handleButtonA();

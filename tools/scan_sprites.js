@@ -20,7 +20,22 @@ const path = require('path');
 const ROOT_DIR = path.resolve(__dirname, '..');
 const SPRITES_DIR = path.join(ROOT_DIR, 'sprites');
 const MANIFEST_FILE = path.join(ROOT_DIR, 'js', 'sprite_manifest.js');
+const STUDIO_INDEX_FILE = path.join(ROOT_DIR, 'js', 'sprite_studio_index.json');
 const CATALOG_FILE = path.join(ROOT_DIR, 'js', 'digimon_catalog.js');
+
+// Alias nama folder yang ejaannya sedikit berbeda dengan ID di digimon_catalog.js
+const FOLDER_ALIAS_SPECIES = {
+  ankiromon: 'ANKYLOMON',
+  demidevilmon: 'DEMIDEVIMON',
+  diablomon: 'DIABOROMON',
+  ebidramon: 'EBI_DRAMON',
+  bluemeramon: 'BLUE_MERAMON',
+  octmon: 'OCTOMON',
+  redvegiemon: 'VEGGIEMON',
+  imperialdramon_dragonmode: 'IMPERIALDRAMON',
+  imperialdramon_fightermode: 'IMPERIALDRAMON_FM',
+  wargreymon_adventure: 'WARGREYMON_X'
+};
 
 // Preset curated awal untuk 3 folder bawaan (agu, agumon, agumon_adventure)
 const INITIAL_CURATED_PACKS = {
@@ -170,12 +185,29 @@ function formatPackLabel(folderName) {
     .join(' ');
 }
 
+function expandSavedPackPaths(p) {
+  if (!p) return p;
+  const folder = p.folder || ('./sprites/' + p.id);
+  const prefix = folder.endsWith('/') ? folder : (folder + '/');
+  const exp = (s) => (typeof s === 'string' && !s.startsWith('./') && !s.startsWith('http')) ? (prefix + s) : s;
+  const expArr = (arr) => Array.isArray(arr) ? arr.map(exp) : [];
+  const poses = {};
+  Object.keys(p.poses || {}).forEach((k) => { poses[k] = expArr(p.poses[k]); });
+  return { ...p, folder, defaultFrame: exp(p.defaultFrame), shadow: p.shadow ? exp(p.shadow) : null, poses, attackFx: expArr(p.attackFx) };
+}
+
 function loadExistingManifest() {
   if (!fs.existsSync(MANIFEST_FILE)) return null;
   try {
     delete require.cache[require.resolve(MANIFEST_FILE)];
     const mod = require(MANIFEST_FILE);
-    return mod && typeof mod === 'object' ? mod : null;
+    if (!mod || typeof mod !== 'object') return null;
+    if (mod.packs) {
+      const expanded = {};
+      Object.keys(mod.packs).forEach((k) => { expanded[k] = expandSavedPackPaths(mod.packs[k]); });
+      return { ...mod, packs: expanded };
+    }
+    return mod;
   } catch (e) {
     console.warn('Gagal membaca manifest lama, membuat ulang:', e.message);
     return null;
@@ -335,13 +367,14 @@ function buildSpriteManifest(existingOverride = null) {
         allFrames
       };
 
-      // Auto-cocokkan folder baru ke spesies di DIGI_CATALOG bila nama folder cocok
+      // Auto-cocokkan folder baru ke spesies di DIGI_CATALOG bila nama folder cocok / via alias
       const folderNorm = packId.replace(/[^a-z0-9]/g, '');
-      const matchedSpeciesId = catalogNormMap.get(folderNorm);
+      const aliasId = FOLDER_ALIAS_SPECIES[packId] || null;
+      const matchedSpeciesId = aliasId || catalogNormMap.get(folderNorm);
       if (matchedSpeciesId && !speciesMap[matchedSpeciesId]) {
         speciesMap[matchedSpeciesId] = packId;
       }
-      // Jika folder exact-match dengan ID spesies (misal folder `greymon` ditambahkan belakangan),
+      // Jika folder exact-match / alias dengan ID spesies (misal folder `greymon` ditambahkan belakangan),
       // otomatis prioritaskan folder khusus tersebut untuk spesiesnya (gantikan fallback lama)!
       if (matchedSpeciesId && speciesMap[matchedSpeciesId] && speciesMap[matchedSpeciesId] !== packId) {
         const currentMapped = speciesMap[matchedSpeciesId];
@@ -369,35 +402,72 @@ function buildSpriteManifest(existingOverride = null) {
   };
 }
 
+function stripAllFramesForRuntime(manifestObj) {
+  const lightPacks = {};
+  Object.keys(manifestObj.packs || {}).forEach((id) => {
+    const p = manifestObj.packs[id];
+    if (!p) return;
+    const folder = p.folder || ('./sprites/' + id);
+    const prefix = folder.endsWith('/') ? folder : (folder + '/');
+    const cut = (s) => (typeof s === 'string' && s.startsWith(prefix)) ? s.slice(prefix.length) : s;
+    const cutArr = (arr) => Array.isArray(arr) ? arr.map(cut) : [];
+    const poses = {};
+    Object.keys(p.poses || {}).forEach((k) => { poses[k] = cutArr(p.poses[k]); });
+    lightPacks[id] = {
+      id: p.id,
+      label: p.label,
+      folder,
+      defaultFrame: cut(p.defaultFrame),
+      shadow: p.shadow ? cut(p.shadow) : null,
+      curated: Boolean(p.curated),
+      poses,
+      attackFx: cutArr(p.attackFx)
+    };
+  });
+  return {
+    version: manifestObj.version,
+    compact: 1,
+    updatedAt: manifestObj.updatedAt,
+    defaultPackId: manifestObj.defaultPackId,
+    autoRecolorFallback: manifestObj.autoRecolorFallback,
+    packs: lightPacks,
+    speciesMap: manifestObj.speciesMap || {},
+    stageMap: manifestObj.stageMap || {},
+    variantStyles: manifestObj.variantStyles || {}
+  };
+}
+
+function extractStudioIndex(manifestObj) {
+  const framesByPack = {};
+  Object.keys(manifestObj.packs || {}).forEach((id) => {
+    const p = manifestObj.packs[id];
+    if (p && Array.isArray(p.allFrames) && p.allFrames.length > 0) {
+      framesByPack[id] = p.allFrames;
+    }
+  });
+  return { version: manifestObj.version, updatedAt: manifestObj.updatedAt, framesByPack };
+}
+
 function serializeManifestJS(manifestObj) {
-  const json = JSON.stringify(manifestObj, null, 2);
+  // Format kompak tanpa allFrames agar ukuran file sangat ringan untuk mobile/HP!
+  const lightObj = stripAllFramesForRuntime(manifestObj);
+  const json = JSON.stringify(lightObj);
   return `/**
- * ============================================================================
- * DIGI-PULSE D3 PRO ULTIMATE — SPRITE MANIFEST (AUTO-GENERATED & DEV STUDIO)
- * ============================================================================
- * File ini dikelola otomatis oleh:
- *   - Auto-Scanner: \`node tools/scan_sprites.js\` atau \`update_sprites.bat\`
- *   - Visual Editor: Dev Sprite Studio di dalam aplikasi (khusus Admin/Dev)
- * Jangan khawatir kehilangan mapping custom: pack dengan \`curated: true\`
- * selalu dipertahankan saat scan ulang folder \`sprites/\`.
+ * DIGI-PULSE D3 PRO — LIGHTWEIGHT SPRITE MANIFEST (MOBILE-OPTIMIZED)
+ * Dikelola otomatis oleh tools/scan_sprites.js & Dev Sprite Studio.
  */
-(function (root) {
-  'use strict';
-
-  const MANIFEST = ${json};
-
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = MANIFEST;
-  } else {
-    root.DIGI_SPRITE_MANIFEST = MANIFEST;
-  }
-})(typeof window !== 'undefined' ? window : globalThis);
+(function(root){'use strict';var M=${json};if(typeof module!=='undefined'&&module.exports){module.exports=M;}else{root.DIGI_SPRITE_MANIFEST=M;}})(typeof window!=='undefined'?window:globalThis);
 `;
 }
 
 function writeManifestFile(manifestObj) {
   const content = serializeManifestJS(manifestObj);
   fs.writeFileSync(MANIFEST_FILE, content, 'utf8');
+  // Simpan index lengkap allFrames terpisah khusus untuk Admin Dev Sprite Studio
+  const studioIndex = extractStudioIndex(manifestObj);
+  if (Object.keys(studioIndex.framesByPack).length > 0) {
+    fs.writeFileSync(STUDIO_INDEX_FILE, JSON.stringify(studioIndex), 'utf8');
+  }
   return MANIFEST_FILE;
 }
 
