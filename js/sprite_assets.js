@@ -105,20 +105,18 @@
       }
     },
     speciesMap: {
-      KOROMON: 'agu', TOYAGUMON: 'agu', AGUMON_HAKASE: 'agu',
-      AGUMON: 'agumon', BLACKAGUMON: 'agumon', SNOWAGUMON: 'agumon',
-      AGUMON_X: 'agumon_adventure', GREYMON: 'agumon_adventure',
-      METALGREYMON: 'agumon_adventure', WARGREYMON: 'agumon_adventure', OMNIMON: 'agumon_adventure'
+      AGUMON_HAKASE: 'agu',
+      AGUMON: 'agumon'
     },
     stageMap: { 1: 'agu', 2: 'agumon', 3: 'agumon_adventure', 4: 'agumon_adventure', 5: 'agumon_adventure', 6: 'agumon_adventure' },
-    variantStyles: { BLACKAGUMON: 'BLACK', SNOWAGUMON: 'SNOW', AGUMON_X: 'X_CYAN', BLACKGREYMON: 'BLACK', BLACKWARGREYMON: 'BLACK', OMNIMON_ZWART: 'SHADOW' }
+    variantStyles: {}
   };
 
   // State manifest aktif (mutable agar Dev Sprite Studio bisa live hot-reload!)
   let manifestVersion = 1;
   let DEFAULT_PACK_ID = 'agumon';
   let DEFAULT_SPRITE_PATH = './sprites/agumon/agumon_3.png';
-  let autoRecolorFallback = true;
+  let autoRecolorFallback = false;
 
   const SPRITE_PACKS = {};
   const SPECIES_SPRITE_MAP = {};
@@ -327,10 +325,8 @@
     if (SPRITE_PACKS[idLower]) return true;
     const mapped = SPECIES_SPRITE_MAP[idUpper];
     if (!mapped || !SPRITE_PACKS[mapped]) return false;
-    // Dianggap dedicated apabila tidak sekadar fallback ke 3 pack generik Agumon,
-    // atau memang spesies garis Agumon/Koromon itu sendiri
-    const isAgumonLine = /AGUMON|KOROMON|GREYMON|OMNIMON/.test(idUpper);
-    return isAgumonLine || !['agu', 'agumon', 'agumon_adventure'].includes(mapped);
+    const isAgumonOwn = (idUpper === 'AGUMON' || idUpper === 'AGUMON_HAKASE');
+    return isAgumonOwn || !['agu', 'agumon', 'agumon_adventure'].includes(mapped);
   }
 
   function resolveVariantStyleKey(digimon) {
@@ -343,17 +339,16 @@
     if (VARIANT_STYLES[idUpper] && RECOLOR_PRESETS[VARIANT_STYLES[idUpper]]) {
       return VARIANT_STYLES[idUpper];
     }
-    // 2. Auto-recolor cerdas untuk varian / fallback spesies (jika diaktifkan)
+    // 2. Jika spesies sudah punya folder sprite asli, selalu tampilkan warna aslinya tanpa filter otomatis
+    if (isSpeciesUsingDedicatedPack(digimon)) return 'NONE';
+
+    // 3. Auto-recolor cerdas opsional (hanya jika diaktifkan di Dev Studio untuk spesies tanpa sprite)
     if (!autoRecolorFallback) return 'NONE';
 
     if (digimon.category === 'SHADOW') return 'SHADOW';
     if (digimon.category === 'X_ANTIBODY') return 'X_CYAN';
     if (digimon.isArmor || digimon.category === 'ARMOR') return 'GOLD';
 
-    // Jika spesies sudah punya folder sprite khusus, tampilkan warna aslinya tanpa filter otomatis
-    if (isSpeciesUsingDedicatedPack(digimon)) return 'NONE';
-
-    // Untuk 2.048 spesies lain yang memakai sprite fallback, beri warna khas keluarganya agar variatif!
     const famPreset = {
       DRAGON: 'NONE',
       BEAST: 'SNOW',

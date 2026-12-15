@@ -25,16 +25,22 @@ const CATALOG_FILE = path.join(ROOT_DIR, 'js', 'digimon_catalog.js');
 
 // Alias nama folder yang ejaannya sedikit berbeda dengan ID di digimon_catalog.js
 const FOLDER_ALIAS_SPECIES = {
+  agu: 'AGUMON_HAKASE',
   ankiromon: 'ANKYLOMON',
   demidevilmon: 'DEMIDEVIMON',
   diablomon: 'DIABOROMON',
-  ebidramon: 'EBI_DRAMON',
+  ebidramon: 'EBIDRAMON',
   bluemeramon: 'BLUE_MERAMON',
   octmon: 'OCTOMON',
   redvegiemon: 'VEGGIEMON',
+  magnadramon: 'HOLYDRAMON',
+  slashangemon: 'SLASHA_ANGEMON',
   imperialdramon_dragonmode: 'IMPERIALDRAMON',
   imperialdramon_fightermode: 'IMPERIALDRAMON_FM',
-  wargreymon_adventure: 'WARGREYMON_X'
+  'hi-commandramon': 'HI_COMMANDRAMON',
+  guardromon_gold: 'GUARDROMON_GOLD',
+  sistermon_ciel: 'SISTERMON_CIEL',
+  sistermon_noir: 'SISTERMON_NOIR'
 };
 
 // Preset curated awal untuk 3 folder bawaan (agu, agumon, agumon_adventure)
@@ -107,58 +113,20 @@ const INITIAL_CURATED_PACKS = {
 };
 
 const INITIAL_SPECIES_MAP = {
-  KOROMON: 'agu',
-  TOYAGUMON: 'agu',
   AGUMON_HAKASE: 'agu',
-  AGUMON: 'agumon',
-  BLACKAGUMON: 'agumon',
-  SNOWAGUMON: 'agumon',
-  AGUMON_X: 'agumon_adventure',
-  AGUMON_ADVENTURE: 'agumon_adventure',
-  GREYMON: 'agumon_adventure',
-  GEOGREYMON: 'agumon_adventure',
-  BLACKGREYMON: 'agumon_adventure',
-  METALGREYMON: 'agumon_adventure',
-  METALGREYMON_V: 'agumon_adventure',
-  RIZEGREYMON: 'agumon_adventure',
-  SKULLGREYMON: 'agumon_adventure',
-  WARGREYMON: 'agumon_adventure',
-  WARGREYMON_X: 'agumon_adventure',
-  BLACKWARGREYMON: 'agumon_adventure',
-  SHINEGREYMON: 'agumon_adventure',
-  BLITZGREYMON: 'agumon_adventure',
-  OMNIMON: 'agumon_adventure',
-  OMNIMON_ZWART: 'agumon_adventure',
-  OMNIMON_MERCIFUL: 'agumon_adventure'
+  AGUMON: 'agumon'
 };
 
 const INITIAL_STAGE_MAP = {
-  1: 'agu',
+  1: 'koromon',
   2: 'agumon',
-  3: 'agumon_adventure',
-  4: 'agumon_adventure',
-  5: 'agumon_adventure',
-  6: 'agumon_adventure'
+  3: 'greymon',
+  4: 'metalgreymon',
+  5: 'wargreymon',
+  6: 'armageddemon'
 };
 
-const INITIAL_VARIANT_STYLES = {
-  BLACKAGUMON: 'BLACK',
-  SNOWAGUMON: 'SNOW',
-  BLACKGREYMON: 'BLACK',
-  DARKTYRANNOMON: 'SHADOW',
-  METALGREYMON_V: 'SHADOW',
-  SKULLGREYMON: 'HOLY',
-  BLACKWARGREYMON: 'BLACK',
-  OMNIMON_ZWART: 'SHADOW',
-  OMNIMON_MERCIFUL: 'HOLY',
-  AGUMON_X: 'X_CYAN',
-  WARGREYMON_X: 'X_CYAN',
-  SHINEGREYMON: 'GOLD',
-  MAGNAMON: 'GOLD',
-  GUILMON: 'CRIMSON',
-  GROWLMON: 'CRIMSON',
-  WARGROWLMON: 'CRIMSON'
-};
+const INITIAL_VARIANT_STYLES = {};
 
 function readPngDimensions(filePath) {
   try {
@@ -216,11 +184,18 @@ function loadExistingManifest() {
 
 function loadCatalogIds() {
   const byNorm = new Map();
-  if (!fs.existsSync(CATALOG_FILE)) return byNorm;
+  const bySpriteKey = new Map();
+  const validIds = new Set();
+  if (!fs.existsSync(CATALOG_FILE)) return { byNorm, bySpriteKey, validIds };
   try {
+    delete require.cache[require.resolve(CATALOG_FILE)];
     const cat = require(CATALOG_FILE);
     if (cat && Array.isArray(cat.LIST)) {
       cat.LIST.forEach((d) => {
+        validIds.add(d.id);
+        if (d.spriteKey) {
+          bySpriteKey.set(String(d.spriteKey).toLowerCase(), d.id);
+        }
         const idNorm = d.id.toLowerCase().replace(/[^a-z0-9]/g, '');
         const nameNorm = (d.fullName || d.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         if (!byNorm.has(idNorm)) byNorm.set(idNorm, d.id);
@@ -230,7 +205,7 @@ function loadCatalogIds() {
   } catch (e) {
     console.warn('Katalog tidak terbaca untuk auto-match:', e.message);
   }
-  return byNorm;
+  return { byNorm, bySpriteKey, validIds };
 }
 
 function filterValidPaths(list, validSet) {
@@ -284,13 +259,26 @@ function autoDetectPoses(bodyFrames) {
 
 function buildSpriteManifest(existingOverride = null) {
   const existing = existingOverride || loadExistingManifest() || {};
-  const catalogNormMap = loadCatalogIds();
+  const { byNorm: catalogNormMap, bySpriteKey, validIds } = loadCatalogIds();
 
   const prevPacks = existing.packs || {};
-  const speciesMap = { ...INITIAL_SPECIES_MAP, ...(existing.speciesMap || {}) };
-  const stageMap = { ...INITIAL_STAGE_MAP, ...(existing.stageMap || {}) };
-  const variantStyles = { ...INITIAL_VARIANT_STYLES, ...(existing.variantStyles || {}) };
-  const autoRecolorFallback = existing.autoRecolorFallback !== undefined ? Boolean(existing.autoRecolorFallback) : true;
+  const speciesMap = { ...INITIAL_SPECIES_MAP };
+  // Pertahankan mapping kustom hanya untuk spesies yang masih ada di katalog aktif
+  Object.entries(existing.speciesMap || {}).forEach(([spId, pkId]) => {
+    if (validIds.size === 0 || validIds.has(spId)) {
+      speciesMap[spId] = pkId;
+    }
+  });
+  const stageMap = { ...INITIAL_STAGE_MAP };
+  const variantStyles = { ...INITIAL_VARIANT_STYLES };
+  // Pertahankan recolor kustom hanya untuk spesies valid (dan bersihkan legacy CRIMSON pada Guilmon line yg sudah bersprite asli)
+  const legacyRemovedVariants = new Set(['GUILMON', 'GROWLMON', 'WARGROWLMON']);
+  Object.entries(existing.variantStyles || {}).forEach(([spId, styleKey]) => {
+    if ((validIds.size === 0 || validIds.has(spId)) && !legacyRemovedVariants.has(spId)) {
+      variantStyles[spId] = styleKey;
+    }
+  });
+  const autoRecolorFallback = false;
 
   const packs = {};
   const addedPacks = [];
@@ -367,24 +355,31 @@ function buildSpriteManifest(existingOverride = null) {
         allFrames
       };
 
-      // Auto-cocokkan folder baru ke spesies di DIGI_CATALOG bila nama folder cocok / via alias
+      // Auto-cocokkan folder ke spesies di DIGI_CATALOG (prioritas: spriteKey katalog -> alias -> norm nama)
       const folderNorm = packId.replace(/[^a-z0-9]/g, '');
+      const keyMatchId = bySpriteKey.get(packId) || null;
       const aliasId = FOLDER_ALIAS_SPECIES[packId] || null;
-      const matchedSpeciesId = aliasId || catalogNormMap.get(folderNorm);
-      if (matchedSpeciesId && !speciesMap[matchedSpeciesId]) {
-        speciesMap[matchedSpeciesId] = packId;
-      }
-      // Jika folder exact-match / alias dengan ID spesies (misal folder `greymon` ditambahkan belakangan),
-      // otomatis prioritaskan folder khusus tersebut untuk spesiesnya (gantikan fallback lama)!
-      if (matchedSpeciesId && speciesMap[matchedSpeciesId] && speciesMap[matchedSpeciesId] !== packId) {
-        const currentMapped = speciesMap[matchedSpeciesId];
-        const isGenericFallback = ['agu', 'agumon', 'agumon_adventure'].includes(currentMapped) && !['agu', 'agumon', 'agumon_adventure'].includes(packId);
-        if (isGenericFallback) {
+      const matchedSpeciesId = keyMatchId || aliasId || catalogNormMap.get(folderNorm);
+      if (matchedSpeciesId && (validIds.size === 0 || validIds.has(matchedSpeciesId))) {
+        if (!speciesMap[matchedSpeciesId]) {
           speciesMap[matchedSpeciesId] = packId;
+        } else if (speciesMap[matchedSpeciesId] !== packId) {
+          const currentMapped = speciesMap[matchedSpeciesId];
+          const isGenericFallback = ['agu', 'agumon', 'agumon_adventure'].includes(currentMapped) && !['agu', 'agumon', 'agumon_adventure'].includes(packId);
+          if (isGenericFallback || keyMatchId === matchedSpeciesId) {
+            speciesMap[matchedSpeciesId] = packId;
+          }
         }
       }
     });
   }
+
+  // Pastikan semua speciesMap hanya menunjuk ke folder pack yang benar-benar ada di disk
+  Object.keys(speciesMap).forEach((spId) => {
+    if (!packs[speciesMap[spId]]) {
+      delete speciesMap[spId];
+    }
+  });
 
   const nextVersion = Number(existing.version || 0) + 1;
   return {

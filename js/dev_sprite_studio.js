@@ -655,12 +655,12 @@
       </div>
 
       <div class="flex gap-1.5">
-        <input id="studioSpeciesSearch" type="text" value="${studioState.speciesSearch}" placeholder="Cari Digimon (misal: Greymon, BlackAgumon)..." class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-fuchsia-400" />
+        <input id="studioSpeciesSearch" type="text" value="${studioState.speciesSearch}" placeholder="Cari Digimon (misal: Greymon, WarGreymon)..." class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-fuchsia-400" />
         <select id="studioSpeciesFilter" class="bg-slate-800 border border-slate-600 rounded-xl px-2 py-1.5 text-[10px] font-bold text-white">
           <option value="CANON" ${studioState.speciesFilterMode === 'CANON' ? 'selected' : ''}>Canon (${canonList.length})</option>
           <option value="UNMAPPED" ${studioState.speciesFilterMode === 'UNMAPPED' ? 'selected' : ''}>Belum Ada Pack</option>
           <option value="MAPPED" ${studioState.speciesFilterMode === 'MAPPED' ? 'selected' : ''}>Sudah Dipetakan</option>
-          <option value="ALL" ${studioState.speciesFilterMode === 'ALL' ? 'selected' : ''}>Semua 2.048</option>
+          <option value="ALL" ${studioState.speciesFilterMode === 'ALL' ? 'selected' : ''}>Semua (${allSpecies.length})</option>
         </select>
       </div>
 

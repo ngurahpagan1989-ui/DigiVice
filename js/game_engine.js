@@ -97,20 +97,7 @@
         SCAN_AMP: 2,
         EVO_ACCEL: 1
       },
-      bossFragments: {
-        TYRANNOMON: 0,
-        DEVIMON: 0,
-        MEGASEADRAMON: 0,
-        GARUDAMON: 0,
-        ANDROMON: 0,
-        WEREGARURUMON: 0,
-        SKULLGREYMON: 0,
-        LILLYMON: 0,
-        BEELZEMON: 0,
-        SERAPHIMON: 0,
-        ALPHAMON: 0,
-        OMNIMON: 0
-      },
+      bossFragments: CAT.BIOMES.reduce((acc, b) => { acc[b.bossId] = 0; return acc; }, {}),
       pet: {
         uid: 'pet_init',
         stage: 0,
@@ -154,6 +141,69 @@
     };
   }
 
+  function sanitizeStateAgainstCatalog(merged) {
+    // 1. Bersihkan Digi-Dex hanya menyisakan Digimon yang memiliki sprite asli di katalog
+    merged.digidex = Array.isArray(merged.digidex)
+      ? Array.from(new Set(merged.digidex.filter(id => Boolean(CAT.DB[id]))))
+      : [];
+
+    // 2. Bersihkan Digi-Bank dari Digimon lama yang tidak punya sprite
+    merged.bank = Array.isArray(merged.bank)
+      ? merged.bank.filter(b => b && b.speciesId && Boolean(CAT.DB[b.speciesId]))
+      : [];
+
+    // 3. Bersihkan Scan Data liar hanya untuk Digimon valid
+    const cleanScan = {};
+    Object.entries(merged.scanData || {}).forEach(([sid, pct]) => {
+      if (CAT.DB[sid] && Number(pct) > 0) cleanScan[sid] = Number(pct);
+    });
+    merged.scanData = cleanScan;
+
+    // 4. Sinkronkan Boss Core Fragments dengan 12 Boss ber-sprite (bawa progres boss lama yg diganti)
+    const legacyBossMigrate = {
+      SKULLGREYMON: 'MEGADRAMON',
+      BEELZEMON: 'PIEDMON',
+      ALPHAMON: 'GALLANTMON',
+      OMNIMON: 'ARMAGEDDEMON'
+    };
+    const oldBoss = merged.bossFragments || {};
+    const cleanBoss = {};
+    CAT.BIOMES.forEach((b) => { cleanBoss[b.bossId] = Number(oldBoss[b.bossId] || 0); });
+    Object.entries(legacyBossMigrate).forEach(([oldId, newId]) => {
+      if (oldBoss[oldId] && cleanBoss[newId] !== undefined) {
+        cleanBoss[newId] = Math.min(100, Math.max(cleanBoss[newId], Number(oldBoss[oldId])));
+      }
+    });
+    merged.bossFragments = cleanBoss;
+
+    // 5. Migrasi aman Partner aktif bila berasal dari Digimon lama yang dihapus (save & level tetap aman!)
+    if (merged.pet) {
+      if (merged.pet.bossHatchId && !CAT.DB[merged.pet.bossHatchId]) {
+        merged.pet.bossHatchId = null;
+      }
+      if (merged.pet.stage > 0 && (!merged.pet.speciesId || !CAT.DB[merged.pet.speciesId])) {
+        const fallbackByStage = {
+          1: 'KOROMON',
+          2: 'AGUMON',
+          3: 'GREYMON',
+          4: 'METALGREYMON',
+          5: 'WARGREYMON',
+          6: 'ARMAGEDDEMON'
+        };
+        const targetId = fallbackByStage[Math.min(6, Math.max(1, merged.pet.stage))] || 'AGUMON';
+        const sp = CAT.DB[targetId] || CAT.LIST[0];
+        if (sp) {
+          merged.pet.speciesId = sp.id;
+          merged.pet.name = sp.name;
+          merged.pet.attr = sp.attr;
+          merged.pet.stage = sp.stage;
+          if (!merged.digidex.includes(sp.id)) merged.digidex.push(sp.id);
+        }
+      }
+    }
+    return merged;
+  }
+
   function loadGame() {
     const base = createDefaultSave();
     try {
@@ -168,7 +218,7 @@
           bossFragments: { ...base.bossFragments, ...(parsed.bossFragments || {}) },
           scanData: { ...(parsed.scanData || {}) },
           bank: Array.isArray(parsed.bank) ? parsed.bank : [],
-          digidex: Array.isArray(parsed.digidex) ? parsed.digidex.filter(id => Boolean(CAT.DB[id])) : [],
+          digidex: Array.isArray(parsed.digidex) ? parsed.digidex : [],
           pet: { ...base.pet, ...(parsed.pet || {}), lastTick: Date.now() },
           online: {
             ...base.online,
@@ -182,12 +232,12 @@
           merged.hdMigrated = true;
           merged.spriteMigrated = true;
         }
-        return merged;
+        return sanitizeStateAgainstCatalog(merged);
       }
     } catch (e) {
       console.warn('Resetting corrupt save', e);
     }
-    return base;
+    return sanitizeStateAgainstCatalog(base);
   }
 
   let state = loadGame();
@@ -419,7 +469,7 @@
       'Energi digitalku penuh hari ini!',
       'Ayo kita jelajahi zona baru!',
       'Hehe, aku suka dielus-elus!',
-      'Kita pasti bisa koleksi 2.048 Digimon!'
+      'Kita pasti bisa koleksi semua ' + CAT.TOTAL_COUNT + ' Digimon!'
     ],
     HUNGRY: [
       'Kriuk... perutku keroncongan nih!',
@@ -3046,12 +3096,13 @@
   let bankSearch = '';
 
   function getTamerRank(count) {
-    if (count >= 2048) return '👑 DIGITAL SOVEREIGN';
-    if (count >= 1200) return '🌌 OMEGA OVERLORD';
-    if (count >= 600)  return '⚔️ ROYAL KNIGHT TAMER';
-    if (count >= 250)  return '🔥 MASTER DIGI-DESTINED';
-    if (count >= 80)   return '⚡ ELITE TAMER';
-    if (count >= 20)   return '🌟 RISING TAMER';
+    const total = Math.max(1, CAT.TOTAL_COUNT);
+    if (count >= total) return '👑 DIGITAL SOVEREIGN';
+    if (count >= Math.round(total * 0.75)) return '🌌 OMEGA OVERLORD';
+    if (count >= Math.round(total * 0.50)) return '⚔️ ROYAL KNIGHT TAMER';
+    if (count >= Math.round(total * 0.25)) return '🔥 MASTER DIGI-DESTINED';
+    if (count >= Math.round(total * 0.12)) return '⚡ ELITE TAMER';
+    if (count >= 10) return '🌟 RISING TAMER';
     return '🥚 NOVICE TAMER';
   }
 
@@ -3471,7 +3522,7 @@
       container.innerHTML = `
         <div class="p-3 rounded-2xl bg-gradient-to-br from-indigo-950 to-slate-900 border border-sky-500/50 space-y-2.5">
           <div class="font-extrabold text-sky-300">🧬 MATRIKS JOGRESS DNA UNIVERSAL</div>
-          <p class="text-[11px] text-slate-300">Gabungkan <strong>2 Digimon mana saja</strong> (termasuk resep ikonik seperti <em>WarGreymon + MetalGarurumon = Omnimon</em> atau <em>ExVeemon + Stingmon = Paildramon</em>)!</p>
+          <p class="text-[11px] text-slate-300">Gabungkan <strong>2 Digimon mana saja</strong> (termasuk resep ikonik seperti <em>WarGreymon + MetalGarurumon = Imperialdramon FM</em> atau <em>ExVeemon + Stingmon = Paildramon</em>)!</p>
 
           <div class="grid grid-cols-1 gap-2">
             <div>
@@ -3602,9 +3653,11 @@
             triggerEvolution(true, xTarget.id);
           } else if (key === 'MIRACLE' || key === 'EVO_ACCEL') {
             if (key === 'MIRACLE' && state.pet.stage === 2) {
+              const mTargets = (CAT.DIGI_MENTALS.MIRACLE && CAT.DIGI_MENTALS.MIRACLE.armorTargets || []).filter(id => Boolean(CAT.DB[id]));
+              const mPick = mTargets.length > 0 ? mTargets[Math.floor(Math.random() * mTargets.length)] : null;
               state.inventory.MIRACLE--;
               document.getElementById('labModal').classList.add('hidden');
-              triggerEvolution(true, Math.random() < 0.65 ? 'MAGNAMON' : 'RAPIDMON_ARMOR');
+              triggerEvolution(true, mPick);
             } else {
               state.inventory[key]--;
               document.getElementById('labModal').classList.add('hidden');
@@ -3651,14 +3704,14 @@
       container.innerHTML = `
         <div class="p-3 rounded-2xl bg-gradient-to-br from-sky-950 via-indigo-950 to-purple-950 border border-sky-400/50 space-y-2.5">
           <div class="flex items-center justify-between">
-            <span class="font-extrabold text-amber-300">📡 DIGI-WAVE SUMMON (2.048 POOL!)</span>
+            <span class="font-extrabold text-amber-300">📡 DIGI-WAVE SUMMON (${CAT.TOTAL_COUNT} POOL!)</span>
             <span class="text-[10px] text-sky-300 font-bold">🪙 ${state.digiBits}</span>
           </div>
           <p class="text-[10px] text-slate-300">Tangkap sinyal Dunia Digital secara massal untuk langsung mengoleksi Digimon baru ke Digi-Bank & Digi-Dex!</p>
           <div class="grid grid-cols-2 gap-2">
             <button data-gacha="STANDARD" data-count="1" data-cost="100" class="gacha-btn py-2 px-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-extrabold text-[11px]" ${state.digiBits < 100 ? 'disabled' : ''}>⚡ 1× Scan (100🪙)</button>
             <button data-gacha="STANDARD" data-count="10" data-cost="850" class="gacha-btn py-2 px-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-40 text-white font-extrabold text-[11px]" ${state.digiBits < 850 ? 'disabled' : ''}>🔥 10× Multi (850🪙)</button>
-            <button data-gacha="X_BANNER" data-count="5" data-cost="650" class="gacha-btn py-2 px-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white font-extrabold text-[11px]" ${state.digiBits < 650 ? 'disabled' : ''}>🧬 5× X-Wave (650🪙)</button>
+            <button data-gacha="X_BANNER" data-count="5" data-cost="650" class="gacha-btn py-2 px-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white font-extrabold text-[11px]" ${state.digiBits < 650 ? 'disabled' : ''}>🧬 5× Epic Wave (650🪙)</button>
             <button data-gacha="LEGEND_BANNER" data-count="5" data-cost="900" class="gacha-btn py-2 px-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-[11px]" ${state.digiBits < 900 ? 'disabled' : ''}>👑 5× Legend (900🪙)</button>
           </div>
           <div id="gachaResultBox" class="hidden pt-2 border-t border-slate-700/80 space-y-1.5"></div>
@@ -3870,7 +3923,7 @@
 
         <!-- Search & Compact Filters -->
         <div class="space-y-1.5">
-          <input id="dexSearchInput" type="text" value="${dexFilter.search}" placeholder="Cari 2.048 Digimon (Nama, #0001, Skill)..." class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400" />
+          <input id="dexSearchInput" type="text" value="${dexFilter.search}" placeholder="Cari ${CAT.TOTAL_COUNT} Digimon (Nama, #0001, Skill)..." class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400" />
           <div class="grid grid-cols-3 gap-1 text-[10px]">
             <select id="dexOwnSel" class="bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1 text-white">
               <option value="ALL" ${dexFilter.ownership==='ALL'?'selected':''}>Semua (${CAT.TOTAL_COUNT})</option>
@@ -3890,10 +3943,6 @@
             <select id="dexCatSel" class="bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1 text-white">
               <option value="ALL" ${dexFilter.category==='ALL'?'selected':''}>Semua Tipe</option>
               <option value="CANON" ${dexFilter.category==='CANON'?'selected':''}>Canon</option>
-              <option value="LINEAGE" ${dexFilter.category==='LINEAGE'?'selected':''}>Klan 12</option>
-              <option value="X_ANTIBODY" ${dexFilter.category==='X_ANTIBODY'?'selected':''}>X-Antibody</option>
-              <option value="SHADOW" ${dexFilter.category==='SHADOW'?'selected':''}>Shadow</option>
-              <option value="ELEMENTAL" ${dexFilter.category==='ELEMENTAL'?'selected':''}>Elemental</option>
               <option value="ARMOR" ${dexFilter.category==='ARMOR'?'selected':''}>Armor</option>
               <option value="JOGRESS" ${dexFilter.category==='JOGRESS'?'selected':''}>Jogress/Ultra</option>
             </select>
@@ -4021,13 +4070,14 @@
     if (!code) return;
     closeScannerModal();
 
-    // Secret Easter Egg Codes!
+    // Secret Easter Egg Codes (100% Sprite-Verified Legends!)
     const secretMap = {
-      'OMNIMON': 'OMNIMON',
-      'ALPHAMON': 'ALPHAMON_OURYUKEN',
-      'XANTIBODY': 'WARGREYMON_X',
-      'COSMIC': 'GRACENOVAMON',
-      'ROYAL': 'JESMON_GX'
+      'WARGREYMON': 'WARGREYMON',
+      'IMPERIALDRAMON': 'IMPERIALDRAMON_FM',
+      'ARMAGEDDEMON': 'ARMAGEDDEMON',
+      'COSMIC': 'APOCALYMON',
+      'ROYAL': 'GALLANTMON',
+      'SERAPH': 'SERAPHIMON'
     };
     if (secretMap[code] && CAT.DB[secretMap[code]]) {
       const sp = CAT.DB[secretMap[code]];
@@ -4371,7 +4421,7 @@
   function openStarterModal(isReincarnation = false) {
     document.getElementById('starterSubtitle').textContent = isReincarnation
       ? `Generasi ${state.generation} siap lahir (+${(state.generation - 1) * 15}% stat)! Pilih 1 dari 6 Digitama:`
-      : 'Pilih Digitama pertamamu dari 6 elemen Dunia Digital untuk memulai koleksi 2.048 Digimon!';
+      : `Pilih Digitama pertamamu dari 6 elemen Dunia Digital untuk memulai koleksi ${CAT.TOTAL_COUNT} Digimon!`;
     document.getElementById('starterModal').classList.remove('hidden');
   }
 
@@ -4973,7 +5023,7 @@
 
         <div class="p-3 rounded-2xl bg-slate-800/90 border border-emerald-500/40 space-y-2">
           <div class="font-extrabold text-emerald-300">💾 BACKUP & PINDAH HP (TANPA DATABASE!)</div>
-          <p class="text-[10px] text-slate-300">Semua koleksi 2.048 Digimon tersimpan aman di memori HP (LocalStorage + IndexedDB). Salin Kode Save atau unduh file JSON untuk backup/pindah HP:</p>
+          <p class="text-[10px] text-slate-300">Semua koleksi ${CAT.TOTAL_COUNT} Digimon tersimpan aman di memori HP (LocalStorage + IndexedDB). Salin Kode Save atau unduh file JSON untuk backup/pindah HP:</p>
           <div class="grid grid-cols-2 gap-1.5">
             <button id="exportSaveCodeBtn" class="py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px]">📋 Salin Kode Save</button>
             <button id="downloadSaveBtn" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]">⬇️ Unduh .JSON</button>

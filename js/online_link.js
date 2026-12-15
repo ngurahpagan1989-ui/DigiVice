@@ -121,7 +121,7 @@
 
     // Pick a rotating Legendary/Mythic/Ultra Boss for the entire world today!
     const raidPool = CAT.LIST.filter(d => d.stage >= 5 && (d.rarity === 'LEGENDARY' || d.rarity === 'MYTHIC'));
-    const boss = raidPool[h % raidPool.length] || CAT.DB.OMNIMON;
+    const boss = raidPool[h % raidPool.length] || CAT.DB.ARMAGEDDEMON || CAT.DB.WARGREYMON || CAT.LIST[0];
 
     // 3 Deterministic Global Arena Tamer Opponents for today!
     const tamerNames = [
