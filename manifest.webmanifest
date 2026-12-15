@@ -1,0 +1,49 @@
+{
+  "id": "./index.html",
+  "name": "Digi-Pulse D3 Pro — 2.048 Digimon V-Pet & Online Link",
+  "short_name": "Digi-Pulse D3",
+  "description": "Game Digivice HD 2.5D & Retro LCD dengan 2.048 Digimon unik, duel sinematik, dan Online Link P2P tanpa database.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#070b14",
+  "theme_color": "#1d4ed8",
+  "lang": "id",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Buka Online Link & Duel",
+      "short_name": "Online Link",
+      "url": "./index.html?open=online",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Buka Digi-Lab 2048",
+      "short_name": "Digi-Lab",
+      "url": "./index.html?open=lab",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

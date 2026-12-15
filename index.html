@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Digi-Pulse D3 Pro Ultimate — Living V-Pet, 2.048 Digimon &amp; Online Link</title>
+  <!-- Mobile PWA Install Meta Tags (Android Chrome + iOS Safari) -->
+  <meta name="theme-color" content="#1d4ed8" />
+  <meta name="description" content="Game Digivice HD 2.5D &amp; Retro LCD dengan 2.048 Digimon, duel sinematik, dan Online Link P2P tanpa database." />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Digi-Pulse D3" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./css/offline_fallback.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --shell-primary: #1d4ed8;
+      --shell-secondary: #172554;
+      --shell-grip: #f8fafc;
+      --shell-grip-border: #94a3b8;
+      --shell-glow: rgba(59, 130, 246, 0.45);
+      --partner-aura: rgba(56, 189, 248, 0.35);
+    }
+
+    /* 7 Selectable Casing Color Themes */
+    body.theme-royal {
+      --shell-primary: #1d4ed8;
+      --shell-secondary: #172554;
+      --shell-grip: #f8fafc;
+      --shell-grip-border: #94a3b8;
+      --shell-glow: rgba(59, 130, 246, 0.45);
+    }
+    body.theme-crimson {
+      --shell-primary: #dc2626;
+      --shell-secondary: #7f1d1d;
+      --shell-grip: #fef2f2;
+      --shell-grip-border: #fca5a5;
+      --shell-glow: rgba(239, 68, 68, 0.45);
+    }
+    body.theme-onyx {
+      --shell-primary: #1e293b;
+      --shell-secondary: #090d16;
+      --shell-grip: #38bdf8;
+      --shell-grip-border: #0284c7;
+      --shell-glow: rgba(56, 189, 248, 0.38);
+    }
+    body.theme-emerald {
+      --shell-primary: #059669;
+      --shell-secondary: #064e3b;
+      --shell-grip: #ecfdf5;
+      --shell-grip-border: #6ee7b7;
+      --shell-glow: rgba(16, 185, 129, 0.42);
+    }
+    body.theme-gold {
+      --shell-primary: #d97706;
+      --shell-secondary: #78350f;
+      --shell-grip: #fef3c7;
+      --shell-grip-border: #fcd34d;
+      --shell-glow: rgba(245, 158, 11, 0.45);
+    }
+    body.theme-violet {
+      --shell-primary: #7c3aed;
+      --shell-secondary: #3b0764;
+      --shell-grip: #f5f3ff;
+      --shell-grip-border: #c4b5fd;
+      --shell-glow: rgba(168, 85, 247, 0.48);
+    }
+    body.theme-pearl {
+      --shell-primary: #e2e8f0;
+      --shell-secondary: #94a3b8;
+      --shell-grip: #38bdf8;
+      --shell-grip-border: #0284c7;
+      --shell-glow: rgba(148, 163, 184, 0.48);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: radial-gradient(circle at 50% 12%, #1e293b 0%, #070b14 100%);
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px 12px;
+      gap: 8px;
+      overflow-x: hidden;
+    }
+
+    .pixel-font {
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    /* Ergonomic D-3 Pro Handheld Shell — Realistic Brushed Polycarbonate & Metallic Bevel */
+    .digivice-shell {
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      background:
+        radial-gradient(ellipse at 25% 12%, rgba(255, 255, 255, 0.24) 0%, transparent 52%),
+        linear-gradient(145deg, var(--shell-primary) 0%, var(--shell-secondary) 100%);
+      border-radius: 56px 56px 68px 68px;
+      padding: 15px 18px 18px;
+      box-shadow:
+        0 28px 60px rgba(0, 0, 0, 0.9),
+        0 0 46px var(--partner-aura, var(--shell-glow)),
+        inset 0 4px 12px rgba(255, 255, 255, 0.42),
+        inset 0 -10px 18px rgba(0, 0, 0, 0.68);
+      border: 3px solid rgba(255, 255, 255, 0.28);
+      transition: transform 0.1s ease, background 0.3s ease, box-shadow 0.5s ease;
+    }
+
+    .digivice-shell.shaking {
+      animation: deviceShake 0.28s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    @keyframes deviceShake {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+      20% { transform: translate3d(-7px, -3px, 0) rotate(-3deg); }
+      40% { transform: translate3d(8px, 2px, 0) rotate(3deg); }
+      60% { transform: translate3d(-6px, 3px, 0) rotate(-2deg); }
+      80% { transform: translate3d(6px, -2px, 0) rotate(2deg); }
+    }
+
+    .antenna-nub {
+      position: absolute;
+      top: -15px;
+      left: 34px;
+      width: 32px;
+      height: 18px;
+      background: linear-gradient(90deg, #475569, #e2e8f0, #334155);
+      border-radius: 10px 10px 0 0;
+      border: 2px solid rgba(15, 23, 42, 0.65);
+      box-shadow: inset 0 2px 3px rgba(255,255,255,0.65);
+    }
+
+    .keychain-loop {
+      position: absolute;
+      top: -14px;
+      right: 34px;
+      width: 30px;
+      height: 20px;
+      border: 5px solid #e2e8f0;
+      border-bottom: none;
+      border-radius: 14px 14px 0 0;
+      box-shadow: 0 -2px 4px rgba(0,0,0,0.45);
+    }
+
+    .side-grip-left, .side-grip-right {
+      position: absolute;
+      top: 28%;
+      width: 11px;
+      height: 124px;
+      background: var(--shell-grip);
+      border: 2px solid var(--shell-grip-border);
+      border-radius: 10px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.55);
+    }
+    .side-grip-left { left: -8px; }
+    .side-grip-right { right: -8px; }
+
+    /* Glossy Inner Bezel */
+    .lcd-bezel {
+      background: linear-gradient(160deg, #f1f5f9 0%, #cbd5e1 45%, #94a3b8 100%);
+      border-radius: 26px 26px 30px 30px;
+      padding: 9px 12px 10px;
+      box-shadow:
+        inset 0 2px 5px rgba(255, 255, 255, 0.85),
+        0 6px 14px rgba(0, 0, 0, 0.45);
+      border: 2px solid #334155;
+    }
+
+    .bezel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 5px;
+      padding: 0 3px;
+    }
+
+    .bezel-brand {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 7px;
+      letter-spacing: 0.6px;
+      color: #0f172a;
+      text-shadow: 0 1px 0 rgba(255,255,255,0.75);
+    }
+
+    .led-indicator {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 6px #22c55e, inset 0 1px 2px rgba(255,255,255,0.75);
+      transition: all 0.2s;
+    }
+    .led-indicator.active {
+      background: #ef4444;
+      box-shadow: 0 0 12px #ef4444, inset 0 1px 2px rgba(255,255,255,0.9);
+      animation: ledPulse 0.7s infinite alternate;
+    }
+    @keyframes ledPulse {
+      from { transform: scale(0.95); opacity: 0.75; }
+      to   { transform: scale(1.15); opacity: 1; }
+    }
+
+    /* LCD Screen Frame (Supports Color, Classic Dot-Matrix & Amber Modes) */
+    .lcd-screen-frame {
+      position: relative;
+      background: #0f172a;
+      padding: 5px;
+      border-radius: 14px;
+      box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.9);
+    }
+
+    .lcd-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #0f172a;
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.45);
+      transition: filter 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .lcd-wrapper.mode-hd {
+      background: #050816;
+      box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.45), 0 0 18px rgba(56, 189, 248, 0.25);
+    }
+    .lcd-wrapper.mode-hd.backlight-on {
+      filter: brightness(1.12) contrast(1.06) saturate(1.14);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.55);
+    }
+    .lcd-wrapper.mode-hd canvas#lcdCanvas {
+      image-rendering: auto;
+    }
+    .lcd-wrapper.mode-hd .lcd-grid-overlay {
+      opacity: 0;
+    }
+
+    .lcd-wrapper.mode-classic {
+      background: #9ead8c;
+    }
+    .lcd-wrapper.mode-classic.backlight-on {
+      background: #b6d4a3;
+      box-shadow: inset 0 0 18px rgba(187, 247, 208, 0.7), 0 0 12px rgba(134, 239, 172, 0.45);
+    }
+    .lcd-wrapper.mode-color.backlight-on {
+      filter: brightness(1.12) saturate(1.12);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.5);
+    }
+    .lcd-wrapper.mode-amber {
+      background: #1a1204;
+      box-shadow: inset 0 0 16px rgba(245, 158, 11, 0.25);
+    }
+    .lcd-wrapper.lights-off {
+      filter: brightness(0.75) contrast(1.08);
+    }
+
+    canvas#lcdCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: pointer;
+    }
+
+    .lcd-grid-overlay {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(15, 23, 42, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+      background-size: 3px 3px;
+    }
+
+    .lcd-glass-sheen {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.02) 38%, transparent 45%);
+    }
+
+    /* Live Partner Pulse Strip inside Bezel */
+    .partner-pulse-strip {
+      margin-top: 6px;
+      background: #0f172a;
+      border-radius: 10px;
+      padding: 5px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #334155;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.6);
+    }
+
+    /* Speaker Grill */
+    .speaker-grill {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin: 8px 0 6px;
+    }
+    .speaker-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #0f172a;
+      box-shadow: 0 1px 0 rgba(255,255,255,0.35);
+    }
+
+    /* Tactile Physical Buttons A, B, C */
+    .controls-area {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 10px;
+      gap: 10px;
+    }
+
+    .hw-btn-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .hw-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 3px solid #1e293b;
+      background: radial-gradient(circle at 35% 30%, #f8fafc 0%, #cbd5e1 60%, #64748b 100%);
+      box-shadow:
+        0 6px 0 #0f172a,
+        0 10px 14px rgba(0, 0, 0, 0.55),
+        inset 0 2px 4px rgba(255, 255, 255, 0.9);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 13px;
+      color: #0f172a;
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+    }
+
+    .hw-btn:active {
+      transform: translateY(5px);
+      box-shadow:
+        0 1px 0 #0f172a,
+        0 3px 6px rgba(0, 0, 0, 0.5),
+        inset 0 2px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .hw-btn.btn-b {
+      width: 58px;
+      height: 58px;
+      background: radial-gradient(circle at 35% 30%, #fde047 0%, #eab308 65%, #a16207 100%);
+    }
+
+    .hw-label {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 6.5px;
+      color: rgba(255, 255, 255, 0.92);
+      text-shadow: 0 1px 2px rgba(0,0,0,0.85);
+    }
+
+    /* Dual Action Bar: SHAKE + PET */
+    .action-bar {
+      margin-top: 9px;
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 8px;
+    }
+
+    .action-pill {
+      padding: 9px 10px;
+      border-radius: 999px;
+      border: 2px solid #0f172a;
+      color: #0f172a;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 7.5px;
+      letter-spacing: 0.3px;
+      box-shadow:
+        0 4px 0 #0f172a,
+        0 7px 12px rgba(0, 0, 0, 0.45),
+        inset 0 2px 3px rgba(255, 255, 255, 0.75);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+    }
+
+    .action-pill:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0f172a;
+    }
+
+    .shake-pill {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+    }
+    .pet-pill {
+      background: linear-gradient(180deg, #fda4af 0%, #f43f5e 100%);
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.85);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      z-index: 50;
+    }
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="theme-royal">
+
+  <!-- Top Utility Header -->
+  <header class="w-full max-w-md flex flex-wrap items-center justify-between gap-1.5 bg-slate-900/85 border border-slate-700/80 rounded-2xl px-2.5 py-2 backdrop-blur-md shadow-lg">
+    <div class="flex items-center gap-1">
+      <button id="soundToggleBtn" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold transition" title="SFX On/Off">
+        <span id="soundIcon">🔊</span>
+      </button>
+      <button id="bgmToggleBtn" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold transition" title="Musik 8-Bit BGM On/Off">
+        <span id="bgmIcon">🔕</span>
+      </button>
+      <button id="displayModeBtn" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold transition" title="Mode Layar: HD Realis / Pixel Color / Classic Mono / Amber">
+        <span id="displayModeLabel">✨</span>
+      </button>
+      <button id="backlightToggleBtn" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold transition" title="Backlight LCD">
+        <span>💡</span>
+      </button>
+      <button id="motionPermBtn" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold flex items-center gap-1 transition" title="Sensor Goyangan HP">
+        <span>📳</span>
+        <span id="motionStatusText" class="hidden sm:inline">Sensor</span>
+      </button>
+    </div>
+
+    <!-- 7 Casing Color Swatches -->
+    <div class="flex items-center gap-1" aria-label="Warna Casing Digivice">
+      <button data-theme="theme-royal"   class="theme-dot w-4 h-4 rounded-full bg-blue-600 border-2 border-white shadow" title="Royal Blue"></button>
+      <button data-theme="theme-crimson" class="theme-dot w-4 h-4 rounded-full bg-red-600 border border-slate-300 shadow" title="Crimson Flame"></button>
+      <button data-theme="theme-onyx"    class="theme-dot w-4 h-4 rounded-full bg-slate-900 border border-sky-400 shadow" title="Shadow Onyx"></button>
+      <button data-theme="theme-emerald" class="theme-dot w-4 h-4 rounded-full bg-emerald-600 border border-slate-200 shadow" title="Forest Emerald"></button>
+      <button data-theme="theme-gold"    class="theme-dot w-4 h-4 rounded-full bg-amber-500 border border-yellow-200 shadow" title="Cyber Gold"></button>
+      <button data-theme="theme-violet"  class="theme-dot w-4 h-4 rounded-full bg-violet-600 border border-purple-200 shadow" title="Neon Violet"></button>
+      <button data-theme="theme-pearl"   class="theme-dot w-4 h-4 rounded-full bg-slate-200 border border-sky-400 shadow" title="Pearl Frost"></button>
+    </div>
+
+    <!-- Install App + Dev Testing Buttons -->
+    <div class="flex items-center gap-1">
+      <button id="installAppBtn" class="px-2 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-300 text-xs font-bold transition" title="Install Aplikasi ke HP">
+        📲
+      </button>
+      <button id="openDevBtn" class="px-2 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 text-xs font-bold transition">
+        ⚡ Dev
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Handheld Digivice Hardware Shell -->
+  <main class="digivice-shell my-auto" id="digiviceShell">
+    <div class="antenna-nub"></div>
+    <div class="keychain-loop"></div>
+    <div class="side-grip-left"></div>
+    <div class="side-grip-right"></div>
+
+    <!-- LCD Bezel -->
+    <div class="lcd-bezel">
+      <div class="bezel-header">
+        <span class="bezel-brand">DIGI-PULSE D3 PRO</span>
+        <div class="flex items-center gap-1.5">
+          <span id="dayNightBadge" class="text-[9px] font-extrabold text-slate-800">☀️ CERAH</span>
+          <span id="alertBadge" class="text-[9px] font-extrabold text-red-600 hidden animate-pulse">CALL!</span>
+          <div id="ledIndicator" class="led-indicator" title="Status LED"></div>
+        </div>
+      </div>
+
+      <!-- High-Definition 480x360 OLED / Retro Pixel LCD Screen -->
+      <div class="lcd-screen-frame">
+        <div class="lcd-wrapper mode-hd" id="lcdWrapper">
+          <canvas id="lcdCanvas" width="480" height="360"></canvas>
+          <div class="lcd-grid-overlay"></div>
+          <div class="lcd-glass-sheen"></div>
+        </div>
+      </div>
+
+      <!-- Live Partner Mood, Bond & Expressive Speech Ticker -->
+      <div class="partner-pulse-strip">
+        <span id="moodBadge" class="text-sm leading-none" title="Mood Partner">😊</span>
+        <span id="bondBadge" class="px-1.5 py-0.5 rounded bg-pink-500/20 border border-pink-400/40 text-[9px] font-extrabold text-pink-300 shrink-0">❤️ LV.1</span>
+        <div id="partnerSpeechText" class="text-[10px] font-semibold text-sky-200 truncate flex-1">Ketuk Digimon di layar untuk mengelusnya!</div>
+      </div>
+    </div>
+
+    <!-- Speaker Grill -->
+    <div class="speaker-grill" aria-hidden="true">
+      <span class="speaker-dot"></span>
+      <span class="speaker-dot"></span>
+      <span class="speaker-dot"></span>
+      <span class="speaker-dot"></span>
+      <span class="speaker-dot"></span>
+    </div>
+
+    <!-- Tactile Buttons A / B / C -->
+    <div class="controls-area">
+      <div class="hw-btn-group">
+        <button id="btnA" class="hw-btn" aria-label="Button A Select">A</button>
+        <span class="hw-label">SELECT</span>
+      </div>
+      <div class="hw-btn-group">
+        <button id="btnB" class="hw-btn btn-b" aria-label="Button B Execute">B</button>
+        <span class="hw-label">EXEC</span>
+      </div>
+      <div class="hw-btn-group">
+        <button id="btnC" class="hw-btn" aria-label="Button C Cancel">C</button>
+        <span class="hw-label">BACK</span>
+      </div>
+    </div>
+
+    <!-- Dedicated Shake & Interactive Pet Action Bar -->
+    <div class="action-bar">
+      <button id="btnShake" class="action-pill shake-pill">
+        <span>👋</span>
+        <span>SHAKE / GOYANG</span>
+      </button>
+      <button id="btnPet" class="action-pill pet-pill">
+        <span>❤️</span>
+        <span>ELUS / PET</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- Bottom Action Bar: Digi-Bits + ONLINE LINK + DIGI-LAB -->
+  <footer class="w-full max-w-md flex items-center justify-between gap-1.5 bg-slate-900/90 border border-slate-700/80 rounded-2xl px-2.5 py-2 shadow-xl">
+    <div class="flex items-center gap-1.5 min-w-0">
+      <span class="text-amber-400 text-sm">🪙</span>
+      <div>
+        <div class="text-[8.5px] text-slate-400 uppercase font-bold leading-none">Digi-Bits</div>
+        <div id="bitsDisplay" class="pixel-font text-[11px] text-amber-300 mt-0.5">450</div>
+      </div>
+      <span id="genBadge" class="hidden sm:inline px-1.5 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-300 text-[9px] font-bold">GEN 1</span>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="openOnlineBtn" class="px-2.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-[11px] font-extrabold shadow-lg border border-emerald-300/40 flex items-center gap-1.5 transition active:scale-95">
+        <span id="onlineNetDot" class="w-2 h-2 rounded-full bg-emerald-300"></span>
+        <span>🌐 ONLINE</span>
+      </button>
+
+      <button id="openLabBtn" class="px-2.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-500 hover:to-sky-500 text-white text-[11px] font-extrabold shadow-lg border border-sky-300/40 flex items-center gap-1 transition active:scale-95">
+        <span>🧬</span>
+        <span>LAB</span>
+        <span id="dexCountBadge" class="px-1.5 py-0.5 rounded-md bg-slate-950/60 text-[9.5px] text-sky-200">0/2048</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: 6-EGG STARTER DIGITAMA SELECTION & REINCARNATION             -->
+  <!-- ===================================================================== -->
+  <div id="starterModal" class="modal-backdrop hidden">
+    <div class="w-full max-w-sm max-h-[90dvh] overflow-y-auto custom-scroll bg-slate-900 border-2 border-sky-500/60 rounded-3xl p-4 shadow-2xl space-y-3">
+      <div class="text-center space-y-1">
+        <div class="pixel-font text-xs text-sky-400">PILIH DIGITAMA</div>
+        <p id="starterSubtitle" class="text-xs text-slate-300">Pilih Digitama pertamamu dari 6 elemen Dunia Digital untuk memulai koleksi 2.048 Digimon!</p>
+      </div>
+
+      <div class="grid grid-cols-1 gap-2" id="starterOptions">
+        <button data-egg="PYRO" class="starter-card flex items-center gap-3 p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-800 border border-orange-500/50 text-left transition">
+          <div class="w-11 h-11 rounded-xl bg-orange-500/20 border border-orange-400/40 flex items-center justify-center text-2xl">🔥</div>
+          <div class="flex-1">
+            <div class="font-extrabold text-sm text-orange-300">Pyro-Dragon Egg</div>
+            <div class="text-[11px] text-slate-300">Koromon / Gigimon &rarr; Agumon, Guilmon</div>
+          </div>
+        </button>
+
+        <button data-egg="AQUA" class="starter-card flex items-center gap-3 p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-800 border border-sky-500/50 text-left transition">
+          <div class="w-11 h-11 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-2xl">💧</div>
+          <div class="flex-1">
+            <div class="font-extrabold text-sm text-sky-300">Aqua-Beast Egg</div>
+            <div class="text-[11px] text-slate-300">Tsunomon / DemiVeemon &rarr; Gabumon, Veemon</div>
+          </div>
+        </button>
+
+        <button data-egg="MECHA" class="starter-card flex items-center gap-3 p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-800 border border-purple-500/50 text-left transition">
+          <div class="w-11 h-11 rounded-xl bg-purple-500/20 border border-purple-400/40 flex items-center justify-center text-2xl">⚡</div>
+          <div class="flex-1">
+            <div class="font-extrabold text-sm text-purple-300">Mecha-Spirit Egg</div>
+            <div class="text-[11px] text-slate-300">Motimon / Tokomon &rarr; Patamon, Tentomon</div>
+          </div>
+        </button>
+
+        <button data-egg="FLORA" class="starter-card flex items-center gap-3 p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-800 border border-emerald-500/50 text-left transition">
+          <div class="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-2xl">🌿</div>
+          <div class="flex-1">
+            <div class="font-extrabold text-sm text-emerald-300">Verdant Flora Egg</div>
+            <div class="text-[11px] text-slate-300">Tanemon / Yokomon &rarr; Palmon, Biyomon</div>
+          </div>
+        </button>
+
+        <button data-egg="SHADOW" class="starter-card flex items-center gap-3 p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-800 border border-violet-500/50 text-left transition">
+          <div class="w-11 h-11 rounded-xl bg-violet-500/20 border border-violet-400/40 flex items-center justify-center text-2xl">🌙</div>
+          <div class="flex-1">
+            <div class="font-extrabold text-sm text-violet-300">Eclipse Dark Egg</div>
+            <div class="text-[11px] text-slate-300">Yaamon / Pagumon &rarr; Impmon, DemiDevimon</div>
+          </div>
+        </button>
+
+        <button data-egg="COSMIC" class="starter-card flex items-center gap-3 p-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-800 border border-indigo-400/60 text-left transition">
+          <div class="w-11 h-11 rounded-xl bg-indigo-500/25 border border-indigo-400/50 flex items-center justify-center text-2xl">🌌</div>
+          <div class="flex-1">
+            <div class="font-extrabold text-sm text-indigo-300">Astral Cosmic Egg</div>
+            <div class="text-[11px] text-slate-300">Sunmon / Moonmon &rarr; Coronamon, Lunamon</div>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: DIGI-LAB HUB (5 TABS + 2,048 DIGIDEX)                        -->
+  <!-- ===================================================================== -->
+  <div id="labModal" class="modal-backdrop hidden">
+    <div class="w-full max-w-md max-h-[90dvh] bg-slate-900 border border-slate-700 rounded-3xl p-3.5 shadow-2xl flex flex-col">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🧬</span>
+          <h2 class="pixel-font text-[11px] text-sky-400">DIGI-LAB 2048</h2>
+        </div>
+        <button id="closeLabModal" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <!-- 5 Navigation Tabs -->
+      <div class="grid grid-cols-5 gap-1 my-2 text-[10px] font-extrabold">
+        <button data-tab="BANK"   class="lab-tab py-1.5 px-1 rounded-xl bg-sky-600 text-white text-center">🏦 BANK</button>
+        <button data-tab="FUSION" class="lab-tab py-1.5 px-1 rounded-xl bg-slate-800 text-slate-300 text-center">🧬 DNA</button>
+        <button data-tab="ITEMS"  class="lab-tab py-1.5 px-1 rounded-xl bg-slate-800 text-slate-300 text-center">🛡️ ITEM</button>
+        <button data-tab="SHOP"   class="lab-tab py-1.5 px-1 rounded-xl bg-slate-800 text-slate-300 text-center">📡 SHOP</button>
+        <button data-tab="DEX"    class="lab-tab py-1.5 px-1 rounded-xl bg-slate-800 text-slate-300 text-center">📖 DEX</button>
+      </div>
+
+      <!-- Scrollable Tab Body -->
+      <div id="labContent" class="flex-1 overflow-y-auto custom-scroll pr-1 space-y-2.5 text-xs">
+        <!-- Populated dynamically via game_engine.js -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2B: DIGIMON INSPECTOR DETAIL CARD                               -->
+  <!-- ===================================================================== -->
+  <div id="inspectorModal" class="modal-backdrop hidden" style="z-index: 60;">
+    <div class="w-full max-w-sm bg-slate-900 border-2 border-sky-500/60 rounded-3xl p-4 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <span class="pixel-font text-[10px] text-sky-400">DIGI-ANALYZER</span>
+        <button id="closeInspectorModal" class="w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">✕</button>
+      </div>
+      <div id="inspectorBody" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: BARCODE / QR SCANNER & FREQUENCY RADAR                       -->
+  <!-- ===================================================================== -->
+  <div id="scanModal" class="modal-backdrop hidden">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-3xl p-4 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="pixel-font text-xs text-sky-400">DIGI-RADAR &amp; SCAN</h2>
+        <button id="closeScanModal" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-300">
+        Setiap barcode / kode memetakan sinyal unik ke seluruh <strong class="text-sky-300">2.048 Digimon</strong>! Tangkap langsung, lawan untuk Scan Data, atau temukan item langka!
+      </p>
+
+      <!-- Live Random Frequency Radar Button -->
+      <button id="randomRadarBtn" class="w-full py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-2 transition">
+        <span>📡</span>
+        <span>SCAN RADAR FREKUENSI SEKITAR!</span>
+      </button>
+
+      <!-- Camera Preview Box -->
+      <div class="relative w-full h-32 bg-black rounded-2xl overflow-hidden border border-slate-700 flex items-center justify-center">
+        <video id="scannerVideo" class="w-full h-full object-cover hidden" playsinline muted></video>
+        <div id="scannerPlaceholder" class="text-center p-2.5 space-y-1">
+          <div class="text-xl">📷</div>
+          <button id="startCameraBtn" class="px-3 py-1 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white transition">
+            Aktifkan Kamera Barcode
+          </button>
+          <p id="cameraHint" class="text-[10px] text-slate-400">Auto-detect QR/EAN di browser HP</p>
+        </div>
+        <div id="scanTargetLine" class="hidden absolute inset-x-6 top-1/2 h-0.5 bg-red-500 shadow-[0_0_8px_#ef4444]"></div>
+      </div>
+
+      <!-- Manual Input + Presets -->
+      <div class="space-y-2">
+        <div class="flex gap-2">
+          <input id="manualCodeInput" type="text" placeholder="Ketik barcode atau kode (misal: OMNIMON)..." class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-400" />
+          <button id="submitCodeBtn" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white transition">
+            SCAN!
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button class="quick-code px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] text-sky-300 border border-slate-700 text-left" data-code="8992761001-KOPI-DINGIN">🧊 Kopi Dingin</button>
+          <button class="quick-code px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] text-orange-300 border border-slate-700 text-left" data-code="8998822002-SNACK-PEDAS">🌶️ Snack Pedas</button>
+          <button class="quick-code px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] text-purple-300 border border-slate-700 text-left" data-code="XANTIBODY">🧬 Kode X-Data</button>
+          <button class="quick-code px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] text-amber-300 border border-slate-700 text-left" data-code="ROYAL">👑 Kode Royal</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: TAMER DEV TESTING PANEL                                      -->
+  <!-- ===================================================================== -->
+  <div id="devModal" class="modal-backdrop hidden">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-3xl p-4 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="pixel-font text-xs text-amber-400">TAMER DEV PANEL</h2>
+        <button id="closeDevModal" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-300">Uji cepat evolusi, cuaca hidup, tamu liar, dan koleksi 2.048 Digimon:</p>
+      <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+        <button id="devEvolve" class="p-2.5 rounded-xl bg-amber-600/30 hover:bg-amber-600/50 border border-amber-500 text-amber-200">✨ Force Evolve</button>
+        <button id="devAddBits" class="p-2.5 rounded-xl bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-500 text-emerald-200">🪙 +5.000 Bits</button>
+        <button id="devToggleDayNight" class="p-2.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-500 text-indigo-200">🌓 Siang/Malam</button>
+        <button id="devCycleWeather" class="p-2.5 rounded-xl bg-cyan-600/30 hover:bg-cyan-600/50 border border-cyan-500 text-cyan-200">🌦️ Ganti Cuaca</button>
+        <button id="devUnlockMental" class="p-2.5 rounded-xl bg-sky-600/30 hover:bg-sky-600/50 border border-sky-500 text-sky-200">🛡️ +All Mentals</button>
+        <button id="devSummon20" class="p-2.5 rounded-xl bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500 text-purple-200">📡 +20 Digimon</button>
+        <button id="devTriggerVisitor" class="p-2.5 rounded-xl bg-pink-600/30 hover:bg-pink-600/50 border border-pink-500 text-pink-200">🌟 Event Layar</button>
+        <button id="devRefillAll" class="p-2.5 rounded-xl bg-teal-600/30 hover:bg-teal-600/50 border border-teal-500 text-teal-200">❤️ Full &amp; Bond+</button>
+      </div>
+      <div class="pt-2 border-t border-slate-800">
+        <button id="devResetSave" class="w-full p-2.5 rounded-xl bg-rose-600/30 hover:bg-rose-600/50 border border-rose-500 text-rose-200 text-xs font-bold">
+          🗑️ Reset Total Save Data
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: ONLINE LINK HUB (LIVE P2P ROOM, LINK DUEL, DAILY RAID & PWA) -->
+  <!-- ===================================================================== -->
+  <div id="onlineModal" class="modal-backdrop hidden">
+    <div class="w-full max-w-md max-h-[90dvh] bg-slate-900 border border-emerald-500/50 rounded-3xl p-3.5 shadow-2xl flex flex-col">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🌐</span>
+          <h2 class="pixel-font text-[11px] text-emerald-400">DIGI-LINK ONLINE</h2>
+        </div>
+        <button id="closeOnlineModal" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <!-- 4 Online & App Tabs -->
+      <div class="grid grid-cols-4 gap-1 my-2 text-[10px] font-extrabold">
+        <button data-otab="ROOM"    class="online-tab py-1.5 px-1 rounded-xl bg-emerald-600 text-white text-center">📡 ROOM</button>
+        <button data-otab="LINK"    class="online-tab py-1.5 px-1 rounded-xl bg-slate-800 text-slate-300 text-center">🔗 LINK</button>
+        <button data-otab="RAID"    class="online-tab py-1.5 px-1 rounded-xl bg-slate-800 text-slate-300 text-center">🏆 RAID</button>
+        <button data-otab="INSTALL" class="online-tab py-1.5 px-1 rounded-xl bg-slate-800 text-slate-300 text-center">📲 APP</button>
+      </div>
+
+      <div id="onlineContent" class="flex-1 overflow-y-auto custom-scroll pr-1 space-y-2.5 text-xs">
+        <!-- Populated dynamically via game_engine.js -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Optional Serverless WebRTC P2P Library (Graceful offline fallback) -->
+  <script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <!-- Modular Classic Scripts (100% compatible with both file:// and HTTPS PWA!) -->
+  <script src="./js/digimon_catalog.js"></script>
+  <script src="./js/sprite_engine.js"></script>
+  <script src="./js/hd_renderer.js"></script>
+  <script src="./js/audio_engine.js"></script>
+  <script src="./js/online_link.js"></script>
+  <script src="./js/game_engine.js"></script>
+</body>
+</html>
