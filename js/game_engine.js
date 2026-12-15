@@ -8,21 +8,39 @@
 
   const CAT = window.DIGI_CATALOG;
   const SPR = window.DIGI_SPRITES;
+  const SPR_ASSETS = window.DIGI_SPRITE_ASSETS || (SPR && SPR.ASSETS) || null;
   const SFX = window.DIGI_AUDIO;
   const HD  = window.DIGI_HD;
   const ONLINE = window.DIGI_ONLINE;
+
+  function isSpriteMode() {
+    return state.displayMode === 'SPRITE' && Boolean(SPR_ASSETS);
+  }
 
   function isHDMode() {
     return state.displayMode === 'HD' && Boolean(HD);
   }
 
+  function isHiResCanvas() {
+    return isSpriteMode() || isHDMode();
+  }
+
   function getCardPreviewUrl(sp, silhouette = false) {
+    if (isSpriteMode()) return SPR_ASSETS.getSpritePreviewUrl(sp);
     if (isHDMode()) return HD.renderHDPreviewDataURL(sp, silhouette);
     return SPR.renderPreviewDataURL(sp, 'COLOR', silhouette);
   }
 
-  function getCardImgStyle() {
-    return isHDMode() ? '' : 'image-rendering:pixelated;';
+  function getCardImgStyle(silhouette = false) {
+    if (isSpriteMode()) {
+      const sil = silhouette ? 'filter:brightness(0) saturate(0) opacity(0.65);' : '';
+      return `image-rendering:pixelated;image-rendering:crisp-edges;object-fit:contain;${sil}`;
+    }
+    return isHDMode() ? '' : 'image-rendering:pixelated;image-rendering:crisp-edges;';
+  }
+
+  function getCardImgFallbackAttr() {
+    return `onerror="window.DIGI_SPRITES && window.DIGI_SPRITES.handleImgError(this)"`;
   }
 
   function triggerHaptic(pattern = 18) {
@@ -52,8 +70,9 @@
       digiBits: 450,
       forcedNightMode: null,
       backlightOn: false,
-      displayMode: 'HD', // HD (Realis 2.5D), COLOR (Pixel Color), CLASSIC (D-3 Mono), AMBER
+      displayMode: 'SPRITE', // SPRITE (Pixel Sprite PNG), HD (Realis 2.5D), COLOR (Pixel Color), CLASSIC (D-3 Mono), AMBER
       hdMigrated: true,
+      spriteMigrated: true,
       weather: 'SUNNY',
       weatherTimer: 0,
       unlockedArea: 3, // Areas 1..3 open immediately for exploration variety
@@ -155,9 +174,10 @@
             redeemedGifts: Array.isArray(parsed.online && parsed.online.redeemedGifts) ? parsed.online.redeemedGifts : []
           }
         };
-        if (!merged.hdMigrated) {
-          merged.displayMode = 'HD';
+        if (!merged.spriteMigrated) {
+          merged.displayMode = 'SPRITE';
           merged.hdMigrated = true;
+          merged.spriteMigrated = true;
         }
         return merged;
       }
@@ -329,7 +349,7 @@
     y: 52,
     vx: 0.45,
     facingLeft: false,
-    behavior: 'WALK', // WALK, HOP, SIT, YAWN, PLAY_BALL, CHASE_BUG, WAVE, REACT_PET
+    behavior: 'IDLE', // IDLE, WALK, HOP, SIT, YAWN, PLAY_BALL, CHASE_BUG, WAVE, REACT_PET
     behaviorTimer: 160,
     blinkTimer: 120,
     isBlinking: false,
@@ -542,7 +562,7 @@
         petAI.emote = 'ZZZ';
         petAI.emoteTimer = 100;
       } else {
-        const pool = ['WALK', 'WALK', 'HOP', 'SIT', 'CHASE_BUG', 'PLAY_BALL', 'WAVE'];
+        const pool = ['IDLE', 'IDLE', 'WALK', 'WALK', 'HOP', 'SIT', 'CHASE_BUG', 'PLAY_BALL', 'WAVE'];
         petAI.behavior = pool[Math.floor(Math.random() * pool.length)];
         petAI.behaviorTimer = 110 + Math.floor(Math.random() * 140);
         if (petAI.behavior === 'WALK') {
@@ -758,7 +778,7 @@
   }
 
   function drawText(text, x, y, align = 'left', colorOverride = null) {
-    if (isHDMode()) {
+    if (isHiResCanvas()) {
       ctx.save();
       ctx.font = '800 15px "Inter", system-ui, sans-serif';
       ctx.textAlign = align === 'center' ? 'center' : (align === 'right' ? 'right' : 'left');
@@ -803,7 +823,7 @@
   }
 
   function drawPanel(x, y, w, h, borderCol = null) {
-    if (isHDMode()) {
+    if (isHiResCanvas()) {
       ctx.save();
       const px = x * S, py = y * S, pw = w * S, ph = h * S;
       const g = ctx.createLinearGradient(px, py, px, py + ph);
@@ -827,7 +847,7 @@
   }
 
   function drawBar(x, y, w, h, ratio, fillColor = null) {
-    if (isHDMode()) {
+    if (isHiResCanvas()) {
       ctx.save();
       const px = x * S, py = y * S, pw = w * S, ph = h * S;
       const rad = Math.max(4, ph * 0.45);
@@ -866,7 +886,7 @@
   }
 
   function drawGameProp(kind, x, y, scale = 1, pal = null, retroSprite = null) {
-    if (isHDMode()) {
+    if (isHiResCanvas()) {
       HD.drawHDProp(ctx, kind, (x + 6) * S, (y + 6) * S, scale * 24, frameCount / 60, pal);
       return;
     }
@@ -889,7 +909,7 @@
     const period = getTimePeriod();
     const biome = CAT.BIOMES[Math.min(CAT.BIOMES.length - 1, Math.max(0, (state.pet.questArea || 1) - 1))];
 
-    if (isHDMode()) {
+    if (isHiResCanvas()) {
       HD.drawHDBackground(ctx, W * S, H * S, biome, period, state.weather, frameCount / 60);
       return;
     }
@@ -1006,7 +1026,7 @@
     const w = state.weather;
     const mode = state.displayMode;
     if (w === 'SUNNY') return;
-    if (isHDMode()) {
+    if (isHiResCanvas()) {
       HD.drawHDWeather(ctx, W * S, H * S, w, weatherDrops, frameCount / 60);
       return;
     }
@@ -1030,7 +1050,7 @@
   }
 
   function drawToolbars() {
-    if (isHDMode()) {
+    if (isHiResCanvas()) {
       ctx.save();
       // Frosted dark glass top & bottom icon docks
       ctx.fillStyle = 'rgba(7, 11, 22, 0.72)';
@@ -1094,12 +1114,62 @@
     }
   }
 
-  function drawActiveDigimon(x, y, scale = 2, flipX = false, forcePose = null, tint = null) {
+  function resolveActiveAnimState(forcePose = null) {
+    const p = state.pet;
+    if (forcePose) return SPR_ASSETS.normalizeAnimState(forcePose);
+    if (!p.lightsOn || petAI.behavior === 'YAWN') return 'sleep';
+    if (ui.mode === 'EATING') return 'eat';
+    if (ui.mode === 'EVOLVING') return 'evolve';
+    if (ui.mode === 'TRAINING' || ui.mode === 'TIMING_GAME') return ui.trainFired ? 'attack' : 'train';
+    if (ui.mode === 'DODGE_GAME') return ui.screenShake > 0 ? 'hurt' : 'walk';
+    if (p.isSick || petAI.behavior === 'SICK') return 'hurt';
+    if (petAI.behavior === 'REACT_PET' || petAI.behavior === 'HOP' || petAI.behavior === 'WAVE') return 'happy';
+    if (petAI.behavior === 'WALK' || petAI.behavior === 'CHASE_BUG' || petAI.behavior === 'PLAY_BALL' || ui.mode === 'QUEST_MAP') return 'walk';
+    return 'idle';
+  }
+
+  function drawActiveDigimon(x, y, scale = 2, flipX = false, forcePose = null, tint = null, hopOffsetPx = 0) {
     const p = state.pet;
     const night = isNightTime();
+
+    if (isSpriteMode()) {
+      const cx = (x + scale * 8) * S;
+      const tSec = frameCount / 60;
+      if (p.stage === 0) {
+        HD.drawHDEgg(ctx, p.eggType, cx, (y + scale * 8) * S + 6 + hopOffsetPx, scale * 54 * 0.9, p.hatchProgress, tSec);
+        return;
+      }
+      const sp = getActiveSpecies() || CAT.DB.KOROMON;
+      const compact = scale <= 1.2;
+      const footY = (y + scale * (compact ? 21 : 17.5)) * S;
+      const animState = resolveActiveAnimState(forcePose);
+      const drawn = SPR_ASSETS.drawPixelSprite(ctx, sp, cx, footY, {
+        animState,
+        nowMs: currentNowMs,
+        flipX,
+        compact,
+        hopOffsetPx,
+        showShadow: !compact,
+        showAura: !compact,
+        hitFlash: Boolean(tint),
+        tintColor: tint
+      });
+      if (!drawn) {
+        // Fallback darurat piksel 16x16 apabila gambar PNG masih memuat / folder sprites tidak ditemukan
+        ctx.save();
+        SPR_ASSETS.disableSmoothing(ctx);
+        ctx.scale(S, S);
+        const frames = SPR.getDigimonFrames(sp);
+        const mat = (Math.floor(currentNowMs / 450) % 2 === 0) ? frames.idle1 : frames.idle2;
+        SPR.drawMatrix(ctx, mat, x, y + Math.round(hopOffsetPx / S), scale, flipX, sp.palette, 'COLOR', night, tint);
+        ctx.restore();
+      }
+      return;
+    }
+
     if (isHDMode()) {
       const cx = (x + scale * 8) * S;
-      const cy = (y + scale * 8) * S;
+      const cy = (y + scale * 8) * S + hopOffsetPx;
       const hdSize = scale * 54;
       const tSec = frameCount / 60;
       if (p.stage === 0) {
@@ -1108,9 +1178,9 @@
       }
       const sp = getActiveSpecies() || CAT.DB.KOROMON;
       let pose = 'IDLE';
-      if (forcePose === 'HAPPY') pose = 'HAPPY';
-      else if (forcePose === 'BLINK') pose = 'SLEEP';
-      else if (forcePose === 'ATTACK') pose = 'ATTACK';
+      if (forcePose === 'HAPPY' || forcePose === 'EVOLVE' || forcePose === 'EAT') pose = 'HAPPY';
+      else if (forcePose === 'BLINK' || forcePose === 'SLEEP') pose = 'SLEEP';
+      else if (forcePose === 'ATTACK' || forcePose === 'TRAIN') pose = 'ATTACK';
       else if (petAI.behavior === 'WALK' || petAI.behavior === 'CHASE_BUG' || petAI.behavior === 'PLAY_BALL') pose = 'WALK';
       else if (petAI.behavior === 'SIT') pose = 'SIT';
       else if (petAI.behavior === 'REACT_PET' || petAI.behavior === 'HOP') pose = 'HAPPY';
@@ -1118,7 +1188,7 @@
         flipX,
         time: tSec,
         pose,
-        isBlinking: petAI.isBlinking || petAI.behavior === 'YAWN' || forcePose === 'BLINK',
+        isBlinking: petAI.isBlinking || petAI.behavior === 'YAWN' || forcePose === 'BLINK' || forcePose === 'SLEEP',
         hitFlash: Boolean(tint)
       });
       return;
@@ -1134,11 +1204,11 @@
     const sp = getActiveSpecies() || CAT.DB.KOROMON;
     const frames = SPR.getDigimonFrames(sp);
     let mat = frames.idle1;
-    if (forcePose === 'HAPPY') mat = frames.happy;
-    else if (forcePose === 'BLINK') mat = frames.blink;
+    if (forcePose === 'HAPPY' || forcePose === 'EAT' || forcePose === 'EVOLVE' || forcePose === 'ATTACK' || forcePose === 'TRAIN') mat = frames.happy;
+    else if (forcePose === 'BLINK' || forcePose === 'SLEEP') mat = frames.blink;
     else if (petAI.isBlinking || petAI.behavior === 'YAWN') mat = frames.blink;
     else if (petAI.behavior === 'REACT_PET' || petAI.behavior === 'HOP') mat = (Math.floor(frameCount / 10) % 2 === 0) ? frames.happy : frames.idle1;
-    else mat = (Math.floor(frameCount / 18) % 2 === 0) ? frames.idle1 : frames.idle2;
+    else mat = (Math.floor(currentNowMs / 450) % 2 === 0) ? frames.idle1 : frames.idle2;
 
     // Aura sparkle behind Legendary / Mythic / X-Antibody / Ultra Digimon!
     if (state.displayMode === 'COLOR' && (sp.rarity === 'LEGENDARY' || sp.rarity === 'MYTHIC' || sp.category === 'X_ANTIBODY' || sp.stage >= 5)) {
@@ -1152,19 +1222,45 @@
     SPR.drawMatrix(ctx, mat, x, y, scale, flipX, sp.palette, state.displayMode, night, tint);
   }
 
-  function drawSpeciesSprite(sp, x, y, scale = 2, flipX = false, tint = null) {
+  function drawSpeciesSprite(sp, x, y, scale = 2, flipX = false, tint = null, forcePose = null) {
     if (!sp) return;
+    if (isSpriteMode()) {
+      const cx = (x + scale * 8) * S;
+      const compact = scale <= 1.2;
+      const footY = (y + scale * (compact ? 21 : 17.5)) * S;
+      const animState = forcePose ? SPR_ASSETS.normalizeAnimState(forcePose) : 'idle';
+      const drawn = SPR_ASSETS.drawPixelSprite(ctx, sp, cx, footY, {
+        animState,
+        nowMs: currentNowMs + ((sp.seed || 0) % 5) * 90,
+        flipX,
+        compact,
+        showShadow: !compact,
+        showAura: !compact,
+        hitFlash: Boolean(tint),
+        tintColor: tint
+      });
+      if (!drawn) {
+        ctx.save();
+        SPR_ASSETS.disableSmoothing(ctx);
+        ctx.scale(S, S);
+        const frames = SPR.getDigimonFrames(sp);
+        const mat = (Math.floor(currentNowMs / 450) % 2 === 0) ? frames.idle1 : frames.idle2;
+        SPR.drawMatrix(ctx, mat, x, y, scale, flipX, sp.palette, 'COLOR', isNightTime(), tint);
+        ctx.restore();
+      }
+      return;
+    }
     if (isHDMode()) {
       HD.drawHDDigimon(ctx, sp, (x + scale * 8) * S, (y + scale * 8) * S, scale * 54, {
         flipX,
         time: frameCount / 60 + (sp.seed % 10),
-        pose: 'IDLE',
+        pose: forcePose === 'ATTACK' ? 'ATTACK' : 'IDLE',
         hitFlash: Boolean(tint)
       });
       return;
     }
     const frames = SPR.getDigimonFrames(sp);
-    const mat = (Math.floor(frameCount / 16) % 2 === 0) ? frames.idle1 : frames.idle2;
+    const mat = (Math.floor(currentNowMs / 450) % 2 === 0) ? frames.idle1 : frames.idle2;
     SPR.drawMatrix(ctx, mat, x, y, scale, flipX, sp.palette, state.displayMode, isNightTime(), tint);
   }
 
@@ -2098,10 +2194,12 @@
   // ==========================================================================
   let frameCount = 0;
   let lastFrameTime = performance.now();
+  let currentNowMs = lastFrameTime;
 
   function updateAndRender(now) {
     const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
+    currentNowMs = now;
     frameCount++;
 
     updatePetAI();
@@ -2109,15 +2207,16 @@
     ctx.save();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+    const hiRes = isHiResCanvas();
     const hd = isHDMode();
-    ctx.imageSmoothingEnabled = hd;
-    if (!hd) {
+    ctx.imageSmoothingEnabled = hd; // Wajib false untuk SPRITE & Retro LCD agar piksel tajam!
+    if (!hiRes) {
       ctx.scale(S, S);
     }
 
     if (ui.screenShake > 0) {
       ui.screenShake--;
-      const mul = hd ? S : 1;
+      const mul = hiRes ? S : 1;
       const sx = (Math.random() - 0.5) * 4 * mul;
       const sy = (Math.random() - 0.5) * 4 * mul;
       ctx.translate(Math.round(sx), Math.round(sy));
@@ -2221,10 +2320,10 @@
     // Render floating particles & damage popups on top
     particles.forEach(pt => {
       if (pt.kind === 'TEXT') {
-        drawText(pt.text, Math.round(pt.x), Math.round(pt.y), 'center', (state.displayMode === 'COLOR' || isHDMode()) ? pt.color : null);
+        drawText(pt.text, Math.round(pt.x), Math.round(pt.y), 'center', (state.displayMode === 'COLOR' || isHiResCanvas()) ? pt.color : null);
       } else if (pt.kind === 'HEART') {
         drawGameProp('HEART', pt.x, pt.y, 0.85, ['#f43f5e','#fda4af','#ffffff'], SPR.PROP_SPRITES.heart_full);
-      } else if (isHDMode()) {
+      } else if (isHiResCanvas()) {
         ctx.save();
         ctx.fillStyle = pt.color;
         ctx.shadowColor = pt.color;
@@ -2245,12 +2344,13 @@
 
   function renderHome() {
     const p = state.pet;
+    const hiRes = isHiResCanvas();
     const hd = isHDMode();
     if (!p.lightsOn) {
       ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
-      ctx.fillRect(0, hd ? 40 : 13, hd ? W * S : W, hd ? (H * S - 80) : (H - 26));
+      ctx.fillRect(0, hiRes ? 40 : 13, hiRes ? W * S : W, hiRes ? (H * S - 80) : (H - 26));
       const zOff = Math.floor(frameCount / 22) % 3;
-      drawActiveDigimon(64, 54, 2, false, 'BLINK');
+      drawActiveDigimon(64, 54, 2, false, 'SLEEP');
       drawText('ZZZ...', 96, 44 - zOff * 3, 'left', '#93c5fd');
       drawText('SEDANG TIDUR', 80, 92, 'center', '#cbd5e1');
       return;
@@ -2285,6 +2385,7 @@
     }
 
     // Ground Contact Shadow under active pet (scales realistically during hops!)
+    // (Mode SPRITE memakai sprite bayangan *_shadow_1.png asli langsung dari folder sprites/)
     if (hd) {
       const hopShrink = Math.max(0.55, 1 + petAI.hopY * 0.025);
       const sg = ctx.createRadialGradient((petAI.x + 16) * S, 89 * S, 4, (petAI.x + 16) * S, 89 * S, 36 * hopShrink);
@@ -2294,7 +2395,7 @@
       ctx.beginPath();
       ctx.ellipse((petAI.x + 16) * S, 89 * S, 36 * hopShrink, 11 * hopShrink, 0, 0, Math.PI * 2);
       ctx.fill();
-    } else {
+    } else if (!isSpriteMode()) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
       ctx.fillRect(Math.round(petAI.x + 6), 86, 20, 3);
     }
@@ -2304,7 +2405,11 @@
     const shiverOff = (p.isSick && frameCount % 6 < 3) ? 1 : 0;
     const drawX = Math.round(petAI.x + shiverOff);
     const drawY = Math.round(54 + petAI.hopY + sitOff);
-    drawActiveDigimon(drawX, drawY, 2, petAI.facingLeft);
+    if (isSpriteMode()) {
+      drawActiveDigimon(drawX, Math.round(54 + sitOff), 2, petAI.facingLeft, null, null, Math.round(petAI.hopY * S));
+    } else {
+      drawActiveDigimon(drawX, drawY, 2, petAI.facingLeft);
+    }
 
     // Emote Bubble above pet
     if (petAI.emote) {
@@ -2354,7 +2459,7 @@
     } else {
       drawText('KONDISI PARTNER', 80, 20, 'center', '#38bdf8');
       drawText('LAPAR:', 14, 32, 'left', txt);
-      if (isHDMode()) {
+      if (isHiResCanvas()) {
         drawBar(54, 32, 86, 6, p.hunger / 4, '#fb923c');
       } else {
         for (let i = 0; i < 4; i++) {
@@ -2362,7 +2467,7 @@
         }
       }
       drawText('KUAT :', 14, 43, 'left', txt);
-      if (isHDMode()) {
+      if (isHiResCanvas()) {
         drawBar(54, 43, 86, 6, p.strength / 4, '#38bdf8');
       } else {
         for (let i = 0; i < 4; i++) {
@@ -2370,7 +2475,7 @@
         }
       }
       drawText('MOOD :', 14, 54, 'left', txt);
-      if (isHDMode()) {
+      if (isHiResCanvas()) {
         drawBar(54, 54, 86, 6, (p.mood || 3) / 5, '#f472b6');
       } else {
         for (let i = 0; i < 5; i++) {
@@ -2396,7 +2501,11 @@
   function renderEating() {
     drawText(ui.feedChoice === 0 ? 'NYAM NYAM!' : (ui.feedChoice === 1 ? 'POWER UP!' : 'BOND UP!'), 80, 20, 'center');
     const bite = Math.floor(ui.animTimer / 10) % 2 === 0;
-    drawActiveDigimon(44, 48 + (bite ? -3 : 0), 2, false, bite ? 'HAPPY' : null);
+    if (isSpriteMode()) {
+      drawActiveDigimon(44, 48, 2, false, 'EAT', null, bite ? -4 : 0);
+    } else {
+      drawActiveDigimon(44, 48 + (bite ? -3 : 0), 2, false, bite ? 'HAPPY' : null);
+    }
     if (ui.animTimer > 14) {
       const kind = ui.feedChoice === 0 ? 'MEAT' : (ui.feedChoice === 1 ? 'PROTEIN' : 'CANDY');
       const foodSpr = ui.feedChoice === 0 ? SPR.PROP_SPRITES.meat : (ui.feedChoice === 1 ? SPR.PROP_SPRITES.protein : SPR.PROP_SPRITES.candy);
@@ -2418,11 +2527,15 @@
   function renderTraining() {
     drawText('SHAKE! ' + ui.trainTimer.toFixed(1) + 'S', 80, 10, 'center');
     drawBar(22, 20, 116, 8, ui.trainPower / 100, ui.trainPower >= 75 ? '#fde047' : '#38bdf8');
-    drawActiveDigimon(14, 52, 2, false, ui.trainFired ? 'HAPPY' : null);
+    drawActiveDigimon(14, 52, 2, false, ui.trainFired ? 'ATTACK' : 'TRAIN');
     drawPanel(124, 46, 22, 38, '#ef4444');
     drawText('HIT', 135, 62, 'center', '#fb7185');
     if (ui.trainFired) {
-      drawGameProp('FIREBALL', ui.projX, 58, 1.8, ['#f97316','#fde047','#ffffff'], SPR.PROP_SPRITES.fireball);
+      const sp = getActiveSpecies();
+      const drewFx = isSpriteMode() && SPR_ASSETS.drawAttackEffectSprite(ctx, sp, (ui.projX + 6) * S, 64 * S, { nowMs: currentNowMs });
+      if (!drewFx) {
+        drawGameProp('FIREBALL', ui.projX, 58, 1.8, ['#f97316','#fde047','#ffffff'], SPR.PROP_SPRITES.fireball);
+      }
     } else {
       drawText('GOYANG / TEKAN B!', 80, 102, 'center');
     }
@@ -2432,7 +2545,7 @@
     const d = ui.dodge;
     drawText('DODGE! ' + d.timer.toFixed(1) + 'S', 80, 10, 'center');
     drawText('HIT:' + d.hits + ' OK:' + d.dodged, 80, 20, 'center', '#fde047');
-    drawActiveDigimon(d.playerX, 66, 2, false);
+    drawActiveDigimon(d.playerX, 66, 2, false, ui.screenShake > 0 ? 'HURT' : 'WALK');
     d.meteors.forEach(m => {
       drawGameProp('FIREBALL', m.x - 6, m.y - 4, 1.1, ['#ef4444','#fb923c','#fde047'], SPR.PROP_SPRITES.fireball);
     });
@@ -2441,19 +2554,19 @@
 
   function renderTimingGame() {
     const t = ui.timing;
-    const mul = isHDMode() ? S : 1;
+    const mul = isHiResCanvas() ? S : 1;
     drawText('CRIT TIMING ' + t.round + '/3', 80, 14, 'center');
-    drawActiveDigimon(64, 34, 2, false, t.flashTimer > 0 ? 'HAPPY' : null);
+    drawActiveDigimon(64, 34, 2, false, t.flashTimer > 0 ? (t.lastLabel === 'MISS!' ? 'HURT' : 'ATTACK') : 'TRAIN');
     // Track bar
     drawPanel(16, 76, 128, 12, '#94a3b8');
     // Sweet spot center
-    ctx.fillStyle = (state.displayMode === 'COLOR' || isHDMode()) ? 'rgba(34, 197, 94, 0.55)' : 'rgba(24,36,22,0.2)';
+    ctx.fillStyle = (state.displayMode === 'COLOR' || isHiResCanvas()) ? 'rgba(34, 197, 94, 0.55)' : 'rgba(24,36,22,0.2)';
     ctx.fillRect(62 * mul, 77 * mul, 36 * mul, 10 * mul);
-    ctx.fillStyle = (state.displayMode === 'COLOR' || isHDMode()) ? '#fde047' : getUiInkColor();
+    ctx.fillStyle = (state.displayMode === 'COLOR' || isHiResCanvas()) ? '#fde047' : getUiInkColor();
     ctx.fillRect(74 * mul, 77 * mul, 12 * mul, 10 * mul);
     // Moving indicator
     const cx = 18 + Math.round((t.cursor / 100) * 122);
-    ctx.fillStyle = (state.displayMode === 'COLOR' || isHDMode()) ? '#ef4444' : getUiInkColor();
+    ctx.fillStyle = (state.displayMode === 'COLOR' || isHiResCanvas()) ? '#ef4444' : getUiInkColor();
     ctx.fillRect((cx - 2) * mul, 73 * mul, 4 * mul, 18 * mul);
     if (t.flashTimer > 0) {
       drawText(t.lastLabel, 80, 96, 'center', '#fde047');
@@ -2493,8 +2606,11 @@
     const mult = getAttributeMultiplier(state.pet.attr, b.enemyAttr);
     const advLabel = mult > 1 ? '⚡ ATRIBUT UNGGUL (+25% DMG!)' : (mult < 1 ? '⚠️ ATRIBUT LEMAH (-15%)' : '⚖️ PERTARUNGAN SEIMBANG');
 
-    if (isHDMode()) {
-      HD.drawVSIntro(ctx, W * S, H * S, mySp, b.enemySpecies, prog, b.isBoss, advLabel);
+    if (isHiResCanvas()) {
+      HD.drawVSIntro(ctx, W * S, H * S, mySp, b.enemySpecies, prog, b.isBoss, advLabel, {
+        usePixelSprites: isSpriteMode(),
+        nowMs: currentNowMs
+      });
       return;
     }
 
@@ -2510,16 +2626,16 @@
   function renderBattleShake() {
     const b = ui.battle;
     const mySp = getActiveSpecies();
-    const hd = isHDMode();
+    const hiRes = isHiResCanvas();
     drawText(b.isBoss ? 'BOSS BATTLE!' : 'WILD ENCOUNTER!', 80, 9, 'center', b.isBoss ? '#fb7185' : '#fde047');
     drawText('VS ' + b.enemyName, 80, 20, 'center');
 
-    if (hd && b.shakeBoost > 5) {
+    if (hiRes && b.shakeBoost > 5) {
       HD.drawChargeOrb(ctx, 240, 178, b.shakeBoost / 100, mySp ? mySp.palette : ['#38bdf8', '#fde047', '#ffffff'], frameCount / 60);
     }
 
     if (b.enemySpecies) {
-      drawSpeciesSprite(b.enemySpecies, 64, 34, 2, true);
+      drawSpeciesSprite(b.enemySpecies, 64, 34, 2, true, null, 'TRAIN');
       drawText(b.enemySpecies.attr + ' • ' + b.enemySpecies.rarity, 80, 72, 'center', '#38bdf8');
     }
     const readyTxt = b.shakeBoost >= 75 ? '⚡ OVERDRIVE SIAP! ' + b.shakeTimer.toFixed(1) + 'S' : 'CHARGE SPIRIT! ' + b.shakeTimer.toFixed(1) + 'S';
@@ -2528,7 +2644,7 @@
   }
 
   function drawBattleHpBar(x, y, w, h, curHp, dispHp, maxHp, barColor) {
-    const hd = isHDMode();
+    const hd = isHiResCanvas();
     const ratioCur = Math.max(0, Math.min(1, curHp / Math.max(1, maxHp)));
     const ratioDisp = Math.max(0, Math.min(1, dispHp / Math.max(1, maxHp)));
     if (hd) {
@@ -2556,7 +2672,8 @@
   function renderBattleFight() {
     const b = ui.battle;
     const mySp = getActiveSpecies();
-    const hd = isHDMode();
+    const hd = isHiResCanvas();
+    const sprMode = isSpriteMode();
     const tSec = frameCount / 60;
 
     // Top Battle HUD: Smooth Trailing HP Bars + Turn Badge
@@ -2570,8 +2687,8 @@
     drawBattleHpBar(92, 13, 60, 7, b.enemyHp, b.displayEnemyHp, b.enemyMaxHp, '#fb7185');
     drawText(Math.round(b.displayEnemyHp) + '/' + b.enemyMaxHp, 152, 22, 'right');
 
-    // Ground Contact Shadows in HD Mode
-    if (hd) {
+    // Ground Contact Shadows in HD Mode (mode SPRITE memakai *_shadow_1.png asli)
+    if (isHDMode()) {
       ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
       ctx.beginPath(); ctx.ellipse((28 + b.lungeP - b.knockP) * S, 89 * S, 36, 10, 0, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse((130 - b.lungeE + b.knockE) * S, 89 * S, 36, 10, 0, 0, Math.PI * 2); ctx.fill();
@@ -2583,16 +2700,29 @@
     const pX = Math.round(12 + b.lungeP - b.knockP);
     const eX = Math.round(114 - b.lungeE + b.knockE);
 
-    const pAttackPose = ['PLAYER_CHARGE', 'PLAYER_SHOT', 'BEAM_CLASH'].includes(b.turnPhase) ? 'ATTACK' : (b.turnPhase === 'KO_FINISHER' && b.koWinner === 'PLAYER' ? 'HAPPY' : null);
+    const pAttackPose = b.hitFlashP > 0
+      ? 'HURT'
+      : (['PLAYER_CHARGE', 'PLAYER_SHOT', 'BEAM_CLASH', 'SKILL_CUTIN'].includes(b.turnPhase)
+        ? 'ATTACK'
+        : (b.turnPhase === 'KO_FINISHER' && b.koWinner === 'PLAYER' ? 'HAPPY' : (sprMode ? 'TRAIN' : null)));
+    const eAttackPose = b.hitFlashE > 0
+      ? 'HURT'
+      : (['ENEMY_CHARGE', 'ENEMY_SHOT', 'BEAM_CLASH'].includes(b.turnPhase)
+        ? 'ATTACK'
+        : (b.turnPhase === 'KO_FINISHER' && b.koWinner === 'ENEMY' ? 'HAPPY' : (sprMode ? 'TRAIN' : null)));
     const koProg = b.turnPhase === 'KO_FINISHER' ? (1 - b.phaseTimer / b.phaseMax) : 0;
 
     if (!(b.turnPhase === 'KO_FINISHER' && b.koWinner === 'ENEMY' && koProg > 0.55)) {
       const pBob = (b.turnPhase === 'KO_FINISHER' && b.koWinner === 'PLAYER') ? -Math.abs(Math.sin(tSec * 10) * 6) : 0;
-      drawActiveDigimon(pX, 48 + pBob, 2, false, pAttackPose, pTint);
+      if (sprMode) {
+        drawActiveDigimon(pX, 52, 2, false, pAttackPose, pTint, Math.round(pBob * S));
+      } else {
+        drawActiveDigimon(pX, 48 + pBob, 2, false, pAttackPose, pTint);
+      }
     }
 
     if (b.enemySpecies && !(b.turnPhase === 'KO_FINISHER' && b.koWinner === 'PLAYER' && koProg > 0.55)) {
-      drawSpeciesSprite(b.enemySpecies, eX, 48, 2, true, eTint);
+      drawSpeciesSprite(b.enemySpecies, eX, sprMode ? 52 : 48, 2, true, eTint, eAttackPose);
     }
 
     // --- PHASE-SPECIFIC CINEMATIC VISUAL EFFECTS ---
@@ -2613,6 +2743,8 @@
     } else if (b.turnPhase === 'PLAYER_SHOT') {
       if (b.isBeamShot && hd) {
         HD.drawEnergyBeam(ctx, (pX + 32) * S, 60 * S, (b.shotX + 14) * S, 60 * S, 20, pColors, tSec);
+      } else if (sprMode && SPR_ASSETS.drawAttackEffectSprite(ctx, mySp, b.shotX * S, 60 * S, { nowMs: currentNowMs, flipX: false })) {
+        // Proyektil sprite piksel tajam dari folder sprites/
       } else if (hd) {
         const isIce = mySp && (mySp.element === 'ICE' || mySp.element === 'WATER');
         const isBolt = mySp && (mySp.element === 'THUNDER' || mySp.element === 'LIGHT');
@@ -2644,7 +2776,9 @@
         ctx.stroke();
         ctx.restore();
       }
-      if (hd) {
+      if (sprMode && SPR_ASSETS.drawAttackEffectSprite(ctx, b.enemySpecies, b.shotX * S, 60 * S, { nowMs: currentNowMs, flipX: true })) {
+        // Proyektil musuh sprite piksel tajam dari folder sprites/
+      } else if (hd) {
         HD.drawProjectileWithTrail(ctx, 'FIREBALL', b.shotX * S, 60 * S, -1, 42, eColors, tSec);
       } else {
         drawGameProp('FIREBALL', b.shotX, 56, 2, eColors, SPR.PROP_SPRITES.fireball);
@@ -2692,7 +2826,10 @@
     if (b.turnPhase === 'SKILL_CUTIN') {
       const prog = 1 - b.phaseTimer / b.phaseMax;
       if (hd) {
-        HD.drawSkillCutIn(ctx, W * S, H * S, mySp, mySp ? mySp.skill : 'MEGA BLAST', prog, true);
+        HD.drawSkillCutIn(ctx, W * S, H * S, mySp, mySp ? mySp.skill : 'MEGA BLAST', prog, true, {
+          usePixelSprites: sprMode,
+          nowMs: currentNowMs
+        });
       } else {
         drawPanel(6, 36, 148, 44, '#fde047');
         drawText('SPECIAL BURST!', 80, 44, 'center', '#38bdf8');
@@ -2711,7 +2848,7 @@
   }
 
   function renderFlushing() {
-    if (isHDMode()) {
+    if (isHiResCanvas()) {
       const waveX = (ui.animTimer / 46) * W * S;
       const wg = ctx.createLinearGradient(waveX, 0, waveX + 95, 0);
       wg.addColorStop(0, 'rgba(14, 165, 233, 0.92)');
@@ -2738,7 +2875,7 @@
 
   function renderEvolving() {
     const flash = Math.floor(ui.animTimer / 5) % 2 === 0;
-    if (isHDMode()) {
+    if (isHiResCanvas()) {
       ctx.save();
       const bg = ctx.createRadialGradient(240, 180, 10, 240, 180, 260);
       bg.addColorStop(0, flash ? 'rgba(254, 249, 195, 0.95)' : 'rgba(56, 189, 248, 0.65)');
@@ -2759,12 +2896,13 @@
       }
       ctx.restore();
 
+      const evoScale = isSpriteMode() ? 2 : 2.2;
       if (flash) {
         drawText('DIGIVOLVING...', 80, 14, 'center', '#fde047');
-        drawActiveDigimon(64, 42, 2.2, false, 'HAPPY', '#ffffff');
+        drawActiveDigimon(64, 42, evoScale, false, 'EVOLVE', '#ffffff');
       } else {
         drawText('EVOLUSI BERHASIL!', 80, 14, 'center', '#38bdf8');
-        drawActiveDigimon(64, 42, 2.2, false, 'HAPPY');
+        drawActiveDigimon(64, 42, evoScale, false, 'EVOLVE');
         drawText(state.pet.name, 80, 96, 'center', '#fde047');
       }
       return;
@@ -2867,9 +3005,11 @@
     body.innerHTML = `
       <div class="flex items-start gap-3">
         <div class="relative w-24 h-24 rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border-2 flex items-center justify-center shrink-0 overflow-hidden shadow-lg" style="border-color:${rar.color}">
-          ${isHDMode()
-            ? `<canvas id="inspectorCanvas" width="160" height="160" class="w-full h-full"></canvas>`
-            : `<img src="${sprUrl}" class="w-16 h-16" style="image-rendering:pixelated;" />`}
+          ${isSpriteMode()
+            ? `<canvas id="inspectorCanvas" width="192" height="192" class="w-full h-full sprite-pixel-canvas"></canvas>`
+            : (isHDMode()
+              ? `<canvas id="inspectorCanvas" width="160" height="160" class="w-full h-full"></canvas>`
+              : `<img src="${sprUrl}" class="w-16 h-16 sprite-pixel-img" style="${getCardImgStyle(!owned)}" ${getCardImgFallbackAttr()} />`)}
           <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-950/85 border border-slate-700 text-[8.5px] font-extrabold text-slate-300">#${String(sp.dexNo).padStart(4,'0')}</span>
         </div>
         <div class="flex-1 min-w-0 space-y-1">
@@ -2884,6 +3024,17 @@
             <span class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300">${sp.attr}</span>
             <span class="px-1.5 py-0.5 rounded bg-slate-800 text-purple-300">${sp.category}</span>
           </div>
+          ${isSpriteMode() ? `
+            <div class="flex flex-wrap gap-1 pt-1" id="inspectPoseBar">
+              ${[
+                { id: 'idle', label: 'Idle' },
+                { id: 'eat', label: 'Makan' },
+                { id: 'train', label: 'Latih' },
+                { id: 'happy', label: 'Senang' },
+                { id: 'sleep', label: 'Tidur' }
+              ].map((po, idx) => `<button data-pose="${po.id}" class="inspect-pose-btn px-1.5 py-0.5 rounded text-[9px] font-bold border ${idx === 0 ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}">${po.label}</button>`).join('')}
+            </div>
+          ` : ''}
         </div>
       </div>
 
@@ -2915,8 +3066,47 @@
 
     modal.classList.remove('hidden');
 
-    // Start live 60FPS animated HD preview inside Digi-Analyzer!
-    if (isHDMode()) {
+    // Start live animated preview inside Digi-Analyzer (Sprite Pixel or HD 2.5D)!
+    if (isSpriteMode()) {
+      let inspectPose = 'idle';
+      body.querySelectorAll('.inspect-pose-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          SFX.beepSelect();
+          inspectPose = btn.dataset.pose || 'idle';
+          body.querySelectorAll('.inspect-pose-btn').forEach(b => {
+            const act = b === btn;
+            b.className = `inspect-pose-btn px-1.5 py-0.5 rounded text-[9px] font-bold border ${act ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}`;
+          });
+        });
+      });
+
+      const iCanvas = document.getElementById('inspectorCanvas');
+      if (iCanvas && iCanvas.getContext) {
+        const ictx = iCanvas.getContext('2d');
+        const animInspectSprite = (nowMs) => {
+          if (modal.classList.contains('hidden')) { stopInspectorAnimation(); return; }
+          SPR_ASSETS.disableSmoothing(ictx);
+          ictx.clearRect(0, 0, 192, 192);
+          const bg = ictx.createRadialGradient(96, 108, 12, 96, 108, 92);
+          bg.addColorStop(0, HD.hexAlpha(fam.color, 0.28));
+          bg.addColorStop(1, 'rgba(2,6,23,0)');
+          ictx.fillStyle = bg;
+          ictx.fillRect(0, 0, 192, 192);
+          SPR_ASSETS.drawPixelSprite(ictx, sp, 96, 168, {
+            animState: inspectPose,
+            nowMs,
+            maxWidth: 184,
+            maxHeight: 164,
+            allowScaleOne: true,
+            showShadow: true,
+            showAura: true,
+            silhouette: !owned
+          });
+          inspectorRafId = requestAnimationFrame(animInspectSprite);
+        };
+        inspectorRafId = requestAnimationFrame(animInspectSprite);
+      }
+    } else if (isHDMode()) {
       const iCanvas = document.getElementById('inspectorCanvas');
       if (iCanvas && iCanvas.getContext) {
         const ictx = iCanvas.getContext('2d');
@@ -3008,7 +3198,7 @@
           </div>
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
-              ${actImg ? `<img src="${actImg}" class="w-12 h-12 bg-slate-950 rounded-xl p-0.5 border border-slate-600 shrink-0" style="${getCardImgStyle()}" />` : `<div class="w-12 h-12 bg-slate-950 rounded-xl flex items-center justify-center text-xl border border-slate-700">🥚</div>`}
+              ${actImg ? `<img src="${actImg}" class="w-16 h-16 bg-slate-950 rounded-xl p-1 border border-slate-600 shrink-0 sprite-pixel-img" style="${getCardImgStyle(false)}" ${getCardImgFallbackAttr()} />` : `<div class="w-16 h-16 bg-slate-950 rounded-xl flex items-center justify-center text-xl border border-slate-700">🥚</div>`}
               <div class="min-w-0">
                 <div class="font-extrabold text-sm text-white truncate">${activeSp ? activeSp.fullName : p.name}</div>
                 <div class="text-[10px] text-slate-400">Stage ${p.stage} • ${p.attr} ${activeSp ? '• ' + activeSp.rarity : ''}</div>
@@ -3048,7 +3238,7 @@
           html += `
             <div class="flex items-center justify-between p-2 rounded-2xl bg-slate-800/90 border border-slate-700 gap-2">
               <div class="flex items-center gap-2 min-w-0 cursor-pointer inspect-bank-item" data-species="${sp.id}">
-                <img src="${sprUrl}" class="w-10 h-10 bg-slate-950 rounded-xl p-0.5 border shrink-0" style="border-color:${rar.border};${getCardImgStyle()}" />
+                <img src="${sprUrl}" class="w-12 h-12 bg-slate-950 rounded-xl p-0.5 border shrink-0 sprite-pixel-img" style="border-color:${rar.border};${getCardImgStyle(false)}" ${getCardImgFallbackAttr()} />
                 <div class="min-w-0">
                   <div class="font-bold text-white truncate">${sp.fullName}</div>
                   <div class="text-[10px] text-slate-400"><span style="color:${rar.color}">${sp.stageName}</span> • ${sp.attr} • HP ${sp.hp}</div>
@@ -3174,7 +3364,7 @@
         const sprUrl = getCardPreviewUrl(t, !owned);
         return `
           <button data-inspect="${t.id}" class="evo-preview-btn flex items-center gap-2 p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left">
-            <img src="${sprUrl}" class="w-9 h-9 bg-slate-950 rounded-lg p-0.5" style="${getCardImgStyle()}" />
+            <img src="${sprUrl}" class="w-10 h-10 bg-slate-950 rounded-lg p-0.5 sprite-pixel-img" style="${getCardImgStyle(!owned)}" ${getCardImgFallbackAttr()} />
             <div class="min-w-0">
               <div class="font-bold text-[11px] text-white truncate">${owned ? t.fullName : '???'}</div>
               <div class="text-[9px] text-sky-300">${t.stageName} • ${t.attr}</div>
@@ -3205,7 +3395,7 @@
 
           ${preview ? `
             <div class="p-2.5 rounded-xl bg-slate-950/80 border border-amber-400/40 flex items-center gap-3">
-              <img src="${getCardPreviewUrl(preview.result, !state.digidex.includes(preview.result.id))}" class="w-12 h-12 bg-slate-900 rounded-xl p-0.5 border border-amber-400/50" style="${getCardImgStyle()}" />
+              <img src="${getCardPreviewUrl(preview.result, !state.digidex.includes(preview.result.id))}" class="w-12 h-12 bg-slate-900 rounded-xl p-0.5 border border-amber-400/50 sprite-pixel-img" style="${getCardImgStyle(!state.digidex.includes(preview.result.id))}" ${getCardImgFallbackAttr()} />
               <div class="flex-1 min-w-0">
                 <div class="text-[10px] font-extrabold ${preview.isCanonRecipe ? 'text-amber-300' : 'text-sky-300'}">${preview.isCanonRecipe ? '⭐ RESEP CANON LEGENDARIS!' : '✨ HASIL SINTESIS DNA'}</div>
                 <div class="font-extrabold text-sm text-white truncate">${state.digidex.includes(preview.result.id) ? preview.result.fullName : '??? (' + preview.result.stageName + ' ' + preview.result.rarity + ')'}</div>
@@ -3481,7 +3671,7 @@
                   return `
                     <button data-inspect="${sp.id}" class="gacha-pick p-1 rounded-lg bg-slate-900 border flex flex-col items-center text-center relative" style="border-color:${rar.color}">
                       ${isNew ? `<span class="absolute -top-1 -right-1 px-1 rounded bg-emerald-500 text-[7px] font-extrabold text-slate-950">NEW</span>` : ''}
-                      <img src="${getCardPreviewUrl(sp, false)}" class="w-10 h-10" style="${getCardImgStyle()}" />
+                      <img src="${getCardPreviewUrl(sp, false)}" class="w-12 h-12 sprite-pixel-img" style="${getCardImgStyle(false)}" ${getCardImgFallbackAttr()} />
                       <span class="text-[8px] font-bold text-white truncate w-full">${sp.name}</span>
                     </button>
                   `;
@@ -3643,7 +3833,7 @@
             return `
               <button data-inspect="${sp.id}" class="dex-card p-1.5 rounded-2xl border ${unlocked ? 'bg-slate-800/90 hover:bg-slate-800' : 'bg-slate-900/70 border-slate-800'} flex flex-col items-center text-center transition relative" style="${unlocked ? 'border-color:' + rar.border : ''}">
                 <span class="absolute top-1 left-1.5 text-[8px] font-bold text-slate-500">#${String(sp.dexNo).padStart(4,'0')}</span>
-                <img src="${sprUrl}" class="w-12 h-12 mt-2 mb-0.5" style="${getCardImgStyle()}" />
+                <img src="${sprUrl}" class="w-16 h-16 mt-2 mb-0.5 sprite-pixel-img" style="${getCardImgStyle(!unlocked)}" ${getCardImgFallbackAttr()} />
                 <div class="font-extrabold text-[9.5px] ${unlocked ? 'text-white' : 'text-slate-500'} truncate w-full">${unlocked ? sp.fullName : '???'}</div>
                 <div class="text-[8px] font-bold" style="color:${unlocked ? rar.color : '#475569'}">${unlocked ? sp.stageName : 'LOCKED'}</div>
               </button>
@@ -4047,12 +4237,13 @@
 
     // Display mode CSS sync
     const lcdWrap = document.getElementById('lcdWrapper');
+    lcdWrap.classList.toggle('mode-sprite', state.displayMode === 'SPRITE');
     lcdWrap.classList.toggle('mode-hd', state.displayMode === 'HD');
     lcdWrap.classList.toggle('mode-classic', state.displayMode === 'CLASSIC');
     lcdWrap.classList.toggle('mode-amber', state.displayMode === 'AMBER');
     lcdWrap.classList.toggle('mode-color', state.displayMode === 'COLOR');
-    const modeIcons = { HD: '✨', COLOR: '🌈', CLASSIC: '📟', AMBER: '🟠' };
-    document.getElementById('displayModeLabel').textContent = modeIcons[state.displayMode] || '✨';
+    const modeIcons = { SPRITE: '🖼️', HD: '✨', COLOR: '🌈', CLASSIC: '📟', AMBER: '🟠' };
+    document.getElementById('displayModeLabel').textContent = modeIcons[state.displayMode] || '🖼️';
   }
 
   function processTimeTick() {
@@ -4152,10 +4343,10 @@
   });
 
   document.getElementById('displayModeBtn').addEventListener('click', () => {
-    const order = ['HD', 'COLOR', 'CLASSIC', 'AMBER'];
+    const order = ['SPRITE', 'HD', 'COLOR', 'CLASSIC', 'AMBER'];
     state.displayMode = order[(order.indexOf(state.displayMode) + 1) % order.length];
     SFX.beepSelect();
-    const names = { HD: '✨ HD Realis 2.5D', COLOR: '🌈 Pixel Color', CLASSIC: '📟 Classic Mono D-3', AMBER: '🟠 Retro Amber' };
+    const names = { SPRITE: '🖼️ Pixel Sprite PNG', HD: '✨ HD Realis 2.5D', COLOR: '🌈 Pixel Color', CLASSIC: '📟 Classic Mono D-3', AMBER: '🟠 Retro Amber' };
     setPartnerSpeech(`Mode layar diubah ke ${names[state.displayMode]}!`);
     saveGame();
   });
@@ -4412,12 +4603,12 @@
           ` : `
             <div class="grid grid-cols-2 gap-2 pt-1">
               <div class="p-2 rounded-xl bg-slate-900/90 border border-sky-500/40 text-center">
-                <img src="${getCardPreviewUrl(mySp, false)}" class="w-12 h-12 mx-auto" style="${getCardImgStyle()}" />
+                <img src="${getCardPreviewUrl(mySp, false)}" class="w-16 h-16 mx-auto sprite-pixel-img" style="${getCardImgStyle(false)}" ${getCardImgFallbackAttr()} />
                 <div class="text-[10px] font-extrabold text-sky-300 truncate">${myProf.tamer}</div>
                 <div class="text-[9px] text-white truncate">${mySp.fullName}</div>
               </div>
               <div class="p-2 rounded-xl bg-slate-900/90 border border-rose-500/40 text-center">
-                <img src="${remSp ? getCardPreviewUrl(remSp, false) : ''}" class="w-12 h-12 mx-auto" style="${getCardImgStyle()}" />
+                <img src="${remSp ? getCardPreviewUrl(remSp, false) : ''}" class="w-16 h-16 mx-auto sprite-pixel-img" style="${getCardImgStyle(false)}" ${getCardImgFallbackAttr()} />
                 <div class="text-[10px] font-extrabold text-rose-300 truncate">${rem.tamer}</div>
                 <div class="text-[9px] text-white truncate">${remSp ? remSp.fullName : rem.name}</div>
               </div>
@@ -4609,7 +4800,7 @@
             <span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 font-bold">SERAGAM SEDUNIA</span>
           </div>
           <div class="flex items-center gap-3">
-            <img src="${getCardPreviewUrl(bSp, false)}" class="w-14 h-14 bg-slate-950 rounded-2xl p-1 border border-rose-400/60 shrink-0" style="${getCardImgStyle()}" />
+            <img src="${getCardPreviewUrl(bSp, false)}" class="w-16 h-16 bg-slate-950 rounded-2xl p-1 border border-rose-400/60 shrink-0 sprite-pixel-img" style="${getCardImgStyle(false)}" ${getCardImgFallbackAttr()} />
             <div class="flex-1 min-w-0">
               <div class="font-extrabold text-sm text-white truncate">${bSp.fullName}</div>
               <div class="text-[10px] text-amber-300 font-bold">${bSp.stageName} • ${bSp.rarity} • ${bSp.attr}</div>
@@ -4628,7 +4819,7 @@
             return `
               <div class="flex items-center justify-between p-2 rounded-2xl bg-slate-800/90 border ${done ? 'border-emerald-500/40' : 'border-slate-700'} gap-2">
                 <div class="flex items-center gap-2 min-w-0">
-                  <img src="${getCardPreviewUrl(ch.species, false)}" class="w-10 h-10 bg-slate-950 rounded-xl p-0.5 border border-slate-600 shrink-0" style="${getCardImgStyle()}" />
+                  <img src="${getCardPreviewUrl(ch.species, false)}" class="w-12 h-12 bg-slate-950 rounded-xl p-0.5 border border-slate-600 shrink-0 sprite-pixel-img" style="${getCardImgStyle(false)}" ${getCardImgFallbackAttr()} />
                   <div class="min-w-0">
                     <div class="font-bold text-white text-[11px] truncate">#${ch.tier} ${ch.tamer} (${ch.rating} BP)</div>
                     <div class="text-[10px] text-slate-400 truncate">${ch.species.fullName} • +${ch.bitsReward}🪙 +${ch.bpReward}BP</div>

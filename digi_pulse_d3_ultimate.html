@@ -238,6 +238,22 @@
       transition: filter 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
     }
 
+    .lcd-wrapper.mode-sprite {
+      background: #050816;
+      box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.45), 0 0 18px rgba(56, 189, 248, 0.25);
+    }
+    .lcd-wrapper.mode-sprite.backlight-on {
+      filter: brightness(1.12) contrast(1.06) saturate(1.14);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.55);
+    }
+    .lcd-wrapper.mode-sprite canvas#lcdCanvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .lcd-wrapper.mode-sprite .lcd-grid-overlay {
+      opacity: 0;
+    }
+
     .lcd-wrapper.mode-hd {
       background: #050816;
       box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.45), 0 0 18px rgba(56, 189, 248, 0.25);
@@ -279,6 +295,15 @@
       image-rendering: pixelated;
       image-rendering: crisp-edges;
       cursor: pointer;
+    }
+
+    .sprite-pixel-img,
+    .sprite-pixel-canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .sprite-pixel-img {
+      object-fit: contain;
     }
 
     .lcd-grid-overlay {
@@ -461,8 +486,8 @@
       <button id="bgmToggleBtn" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold transition" title="Musik 8-Bit BGM On/Off">
         <span id="bgmIcon">🔕</span>
       </button>
-      <button id="displayModeBtn" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold transition" title="Mode Layar: HD Realis / Pixel Color / Classic Mono / Amber">
-        <span id="displayModeLabel">✨</span>
+      <button id="displayModeBtn" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold transition" title="Mode Layar: Sprite Pixel / HD Realis / Pixel Color / Classic Mono / Amber">
+        <span id="displayModeLabel">🖼️</span>
       </button>
       <button id="backlightToggleBtn" class="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold transition" title="Backlight LCD">
         <span>💡</span>
@@ -513,9 +538,9 @@
         </div>
       </div>
 
-      <!-- High-Definition 480x360 OLED / Retro Pixel LCD Screen -->
+      <!-- High-Definition 480x360 Pixel Sprite / OLED / Retro Pixel LCD Screen -->
       <div class="lcd-screen-frame">
-        <div class="lcd-wrapper mode-hd" id="lcdWrapper">
+        <div class="lcd-wrapper mode-sprite" id="lcdWrapper">
           <canvas id="lcdCanvas" width="480" height="360"></canvas>
           <div class="lcd-grid-overlay"></div>
           <div class="lcd-glass-sheen"></div>
@@ -807,6 +832,7 @@
 
   <!-- Modular Classic Scripts (100% compatible with both file:// and HTTPS PWA!) -->
   <script src="./js/digimon_catalog.js"></script>
+  <script src="./js/sprite_assets.js"></script>
   <script src="./js/sprite_engine.js"></script>
   <script src="./js/hd_renderer.js"></script>
   <script src="./js/audio_engine.js"></script>

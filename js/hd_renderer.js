@@ -1567,7 +1567,9 @@
   // ==========================================================================
   // 7. CINEMATIC ANIME-STYLE BATTLE VISUAL EFFECTS SUITE
   // ==========================================================================
-  function drawVSIntro(ctx, W, H, playerSp, enemySp, progress, isBoss, advLabel) {
+  function drawVSIntro(ctx, W, H, playerSp, enemySp, progress, isBoss, advLabel, options = {}) {
+    const usePixelSprites = Boolean(options && options.usePixelSprites && root.DIGI_SPRITE_ASSETS);
+    const nowMs = (options && options.nowMs) || (progress * 2000);
     ctx.save();
     // Dramatic darkened anime diagonal clash backdrop
     ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
@@ -1602,12 +1604,34 @@
     ctx.lineTo(W - W * 0.44 * ease, 272); ctx.lineTo(W, 272);
     ctx.closePath(); ctx.fill();
 
-    // Slide-in HD Portraits
+    // Slide-in Portraits (Pixel Sprite PNG tajam di mode SPRITE, atau HD 2.5D)
     if (playerSp) {
-      drawHDDigimon(ctx, playerSp, -40 + 148 * ease, 182, 132, { flipX: false, time: progress * 2, pose: 'ATTACK' });
+      const px = -40 + 148 * ease;
+      if (usePixelSprites) {
+        root.DIGI_SPRITE_ASSETS.drawPixelSprite(ctx, playerSp, px, 238, {
+          animState: 'attack',
+          nowMs,
+          flipX: false,
+          showShadow: true,
+          showAura: true
+        });
+      } else {
+        drawHDDigimon(ctx, playerSp, px, 182, 132, { flipX: false, time: progress * 2, pose: 'ATTACK' });
+      }
     }
     if (enemySp) {
-      drawHDDigimon(ctx, enemySp, W + 40 - 148 * ease, 182, 132, { flipX: true, time: progress * 2 + 1, pose: 'ATTACK' });
+      const ex = W + 40 - 148 * ease;
+      if (usePixelSprites) {
+        root.DIGI_SPRITE_ASSETS.drawPixelSprite(ctx, enemySp, ex, 238, {
+          animState: 'attack',
+          nowMs: nowMs + 300,
+          flipX: true,
+          showShadow: true,
+          showAura: true
+        });
+      } else {
+        drawHDDigimon(ctx, enemySp, ex, 182, 132, { flipX: true, time: progress * 2 + 1, pose: 'ATTACK' });
+      }
     }
 
     // Glowing VS Emblem in Center!
@@ -1688,7 +1712,9 @@
     ctx.restore();
   }
 
-  function drawSkillCutIn(ctx, W, H, digimon, skillName, progress, isPlayer) {
+  function drawSkillCutIn(ctx, W, H, digimon, skillName, progress, isPlayer, options = {}) {
+    const usePixelSprites = Boolean(options && options.usePixelSprites && root.DIGI_SPRITE_ASSETS);
+    const nowMs = (options && options.nowMs) || (progress * 3000);
     ctx.save();
     const bandY = 112;
     const bandH = 128;
@@ -1733,7 +1759,17 @@
       ctx.beginPath();
       ctx.rect(0, bandY + 4, W, bandH - 8);
       ctx.clip();
-      drawHDDigimon(ctx, digimon, px, bandY + 72, 164, { flipX: !isPlayer, time: progress * 3, pose: 'ATTACK' });
+      if (usePixelSprites) {
+        root.DIGI_SPRITE_ASSETS.drawPixelSprite(ctx, digimon, px, bandY + bandH - 6, {
+          animState: 'attack',
+          nowMs,
+          flipX: !isPlayer,
+          showShadow: false,
+          showAura: true
+        });
+      } else {
+        drawHDDigimon(ctx, digimon, px, bandY + 72, 164, { flipX: !isPlayer, time: progress * 3, pose: 'ATTACK' });
+      }
       ctx.restore();
     }
 

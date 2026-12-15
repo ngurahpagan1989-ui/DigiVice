@@ -1563,6 +1563,7 @@
     c.width = 16;
     c.height = 16;
     const cctx = c.getContext('2d');
+    cctx.imageSmoothingEnabled = false;
     const frames = getDigimonFrames(digimon);
     const mat = frames.idle1;
 
@@ -1588,15 +1589,50 @@
     return url;
   }
 
+  // Bridge ke DIGI_SPRITE_ASSETS (aset PNG piksel tajam dari folder sprites/)
+  const ASSETS = root.DIGI_SPRITE_ASSETS || null;
+
+  function drawPixelSprite(ctx, digimon, footX, footY, options) {
+    if (ASSETS && ASSETS.drawPixelSprite) {
+      return ASSETS.drawPixelSprite(ctx, digimon, footX, footY, options);
+    }
+    return false;
+  }
+
+  function drawAttackEffectSprite(ctx, digimon, cx, cy, options) {
+    if (ASSETS && ASSETS.drawAttackEffectSprite) {
+      return ASSETS.drawAttackEffectSprite(ctx, digimon, cx, cy, options);
+    }
+    return false;
+  }
+
+  function getSpritePreviewUrl(digimon) {
+    if (ASSETS && ASSETS.getSpritePreviewUrl) {
+      return ASSETS.getSpritePreviewUrl(digimon);
+    }
+    return renderPreviewDataURL(digimon, 'COLOR', false);
+  }
+
+  function handleImgError(imgEl) {
+    if (ASSETS && ASSETS.handleImgError) {
+      ASSETS.handleImgError(imgEl);
+    }
+  }
+
   const exported = {
     CLASSIC_SPRITES,
     ARCHETYPES,
     PROP_SPRITES,
+    ASSETS,
     getDigimonFrames,
     getEggSprite,
     resolveColor,
     drawMatrix,
-    renderPreviewDataURL
+    renderPreviewDataURL,
+    drawPixelSprite,
+    drawAttackEffectSprite,
+    getSpritePreviewUrl,
+    handleImgError
   };
 
   if (typeof module !== 'undefined' && module.exports) {

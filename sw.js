@@ -3,18 +3,25 @@
  * DIGI-PULSE D3 PRO ULTIMATE — OFFLINE-FIRST PWA SERVICE WORKER (ZERO DATABASE)
  * ============================================================================
  */
-const CACHE_NAME = 'digipulse-d3-pro-v4';
+const CACHE_NAME = 'digipulse-d3-pro-v5';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './css/offline_fallback.css',
   './js/digimon_catalog.js',
+  './js/sprite_assets.js',
   './js/sprite_engine.js',
   './js/hd_renderer.js',
   './js/audio_engine.js',
   './js/online_link.js',
   './js/game_engine.js',
+  './sprites/agumon/agumon_3.png',
+  './sprites/agumon/agumon_shadow_1.png',
+  './sprites/agu/agu_3.png',
+  './sprites/agu/agu_shadow_1.png',
+  './sprites/agumon_adventure/agumon_adventure_5.png',
+  './sprites/agumon_adventure/agumon_adventure_shadow_1.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
