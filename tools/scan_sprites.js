@@ -1,0 +1,453 @@
+/**
+ * ============================================================================
+ * DIGI-PULSE D3 PRO — AUTO SPRITE SCANNER & MANIFEST BUILDER
+ * ============================================================================
+ * Memindai seluruh subfolder di `sprites/`, membaca dimensi asli tiap PNG,
+ * mendeteksi pose otomatis (berdasarkan nama file maupun rasio ukuran),
+ * mencocokkan nama folder ke ID Digimon di `js/digimon_catalog.js`,
+ * mempertahankan seluruh mapping custom (`curated: true`), dan menulis
+ * `js/sprite_manifest.js` secara otomatis.
+ *
+ * Penggunaan:
+ *   node tools/scan_sprites.js            -> Scan folder sprites & update js/sprite_manifest.js
+ *   node tools/scan_sprites.js --bump     -> Sekaligus naikkan versi cache PWA (sw.js & HTML)
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const ROOT_DIR = path.resolve(__dirname, '..');
+const SPRITES_DIR = path.join(ROOT_DIR, 'sprites');
+const MANIFEST_FILE = path.join(ROOT_DIR, 'js', 'sprite_manifest.js');
+const CATALOG_FILE = path.join(ROOT_DIR, 'js', 'digimon_catalog.js');
+
+// Preset curated awal untuk 3 folder bawaan (agu, agumon, agumon_adventure)
+const INITIAL_CURATED_PACKS = {
+  agu: {
+    label: 'Agumon Hakase',
+    defaultFrame: './sprites/agu/agu_3.png',
+    shadow: './sprites/agu/agu_shadow_1.png',
+    curated: true,
+    poses: {
+      idle: ['./sprites/agu/agu_3.png', './sprites/agu/agu_5.png', './sprites/agu/agu_10.png', './sprites/agu/agu_7.png'],
+      walk: ['./sprites/agu/agu_3.png', './sprites/agu/agu_11.png', './sprites/agu/agu_16.png', './sprites/agu/agu_17.png'],
+      eat: ['./sprites/agu/agu_3.png', './sprites/agu/agu_1.png', './sprites/agu/agu_9.png', './sprites/agu/agu_15.png'],
+      train: ['./sprites/agu/agu_4.png', './sprites/agu/agu_8.png', './sprites/agu/agu_13.png', './sprites/agu/agu_18.png'],
+      attack: ['./sprites/agu/agu_8.png', './sprites/agu/agu_13.png', './sprites/agu/agu_18.png', './sprites/agu/agu_19.png'],
+      happy: ['./sprites/agu/agu_4.png', './sprites/agu/agu_14.png', './sprites/agu/agu_12.png', './sprites/agu/agu_4.png'],
+      evolve: ['./sprites/agu/agu_4.png', './sprites/agu/agu_14.png', './sprites/agu/agu_18.png', './sprites/agu/agu_14.png'],
+      sleep: ['./sprites/agu/agu_6.png', './sprites/agu/agu_12.png'],
+      hurt: ['./sprites/agu/agu_20.png', './sprites/agu/agu_21.png']
+    },
+    attackFx: ['./sprites/agu/agu_attack_1.png']
+  },
+  agumon: {
+    label: 'Agumon',
+    defaultFrame: './sprites/agumon/agumon_3.png',
+    shadow: './sprites/agumon/agumon_shadow_1.png',
+    curated: true,
+    poses: {
+      idle: ['./sprites/agumon/agumon_3.png', './sprites/agumon/agumon_5.png', './sprites/agumon/agumon_6.png', './sprites/agumon/agumon_13.png'],
+      walk: ['./sprites/agumon/agumon_2.png', './sprites/agumon/agumon_7.png', './sprites/agumon/agumon_19.png', './sprites/agumon/agumon_6.png'],
+      eat: ['./sprites/agumon/agumon_2.png', './sprites/agumon/agumon_14.png', './sprites/agumon/agumon_20.png', './sprites/agumon/agumon_21.png'],
+      train: ['./sprites/agumon/agumon_9.png', './sprites/agumon/agumon_11.png', './sprites/agumon/agumon_12.png', './sprites/agumon/agumon_18.png'],
+      attack: ['./sprites/agumon/agumon_12.png', './sprites/agumon/agumon_18.png', './sprites/agumon/agumon_20.png', './sprites/agumon/agumon_14.png'],
+      happy: ['./sprites/agumon/agumon_15.png', './sprites/agumon/agumon_24.png', './sprites/agumon/agumon_8.png', './sprites/agumon/agumon_25.png'],
+      evolve: ['./sprites/agumon/agumon_9.png', './sprites/agumon/agumon_8.png', './sprites/agumon/agumon_24.png', './sprites/agumon/agumon_25.png'],
+      sleep: ['./sprites/agumon/agumon_10.png', './sprites/agumon/agumon_16.png'],
+      hurt: ['./sprites/agumon/agumon_22.png', './sprites/agumon/agumon_26.png']
+    },
+    attackFx: [
+      './sprites/agumon/agumon_attack_6.png',
+      './sprites/agumon/agumon_attack_2.png',
+      './sprites/agumon/agumon_attack_4.png',
+      './sprites/agumon/agumon_attack_5.png',
+      './sprites/agumon/agumon_attack_1.png'
+    ]
+  },
+  agumon_adventure: {
+    label: 'Agumon Adventure',
+    defaultFrame: './sprites/agumon_adventure/agumon_adventure_5.png',
+    shadow: './sprites/agumon_adventure/agumon_adventure_shadow_1.png',
+    curated: true,
+    poses: {
+      idle: ['./sprites/agumon_adventure/agumon_adventure_5.png', './sprites/agumon_adventure/agumon_adventure_9.png', './sprites/agumon_adventure/agumon_adventure_12.png', './sprites/agumon_adventure/agumon_adventure_20.png'],
+      walk: ['./sprites/agumon_adventure/agumon_adventure_5.png', './sprites/agumon_adventure/agumon_adventure_10.png', './sprites/agumon_adventure/agumon_adventure_24.png', './sprites/agumon_adventure/agumon_adventure_27.png'],
+      eat: ['./sprites/agumon_adventure/agumon_adventure_13.png', './sprites/agumon_adventure/agumon_adventure_14.png', './sprites/agumon_adventure/agumon_adventure_10.png', './sprites/agumon_adventure/agumon_adventure_14.png'],
+      train: ['./sprites/agumon_adventure/agumon_adventure_1.png', './sprites/agumon_adventure/agumon_adventure_6.png', './sprites/agumon_adventure/agumon_adventure_10.png', './sprites/agumon_adventure/agumon_adventure_14.png'],
+      attack: ['./sprites/agumon_adventure/agumon_adventure_6.png', './sprites/agumon_adventure/agumon_adventure_14.png', './sprites/agumon_adventure/agumon_adventure_10.png', './sprites/agumon_adventure/agumon_adventure_11.png'],
+      happy: ['./sprites/agumon_adventure/agumon_adventure_4.png', './sprites/agumon_adventure/agumon_adventure_8.png', './sprites/agumon_adventure/agumon_adventure_23.png', './sprites/agumon_adventure/agumon_adventure_26.png'],
+      evolve: ['./sprites/agumon_adventure/agumon_adventure_1.png', './sprites/agumon_adventure/agumon_adventure_6.png', './sprites/agumon_adventure/agumon_adventure_2.png', './sprites/agumon_adventure/agumon_adventure_23.png'],
+      sleep: ['./sprites/agumon_adventure/agumon_adventure_3.png', './sprites/agumon_adventure/agumon_adventure_7.png'],
+      hurt: ['./sprites/agumon_adventure/agumon_adventure_15.png', './sprites/agumon_adventure/agumon_adventure_25.png']
+    },
+    attackFx: [
+      './sprites/agumon_adventure/agumon_adventure_attack_3.png',
+      './sprites/agumon_adventure/agumon_adventure_attack_4.png',
+      './sprites/agumon_adventure/agumon_adventure_attack_6.png',
+      './sprites/agumon_adventure/agumon_adventure_attack_7.png'
+    ]
+  }
+};
+
+const INITIAL_SPECIES_MAP = {
+  KOROMON: 'agu',
+  TOYAGUMON: 'agu',
+  AGUMON_HAKASE: 'agu',
+  AGUMON: 'agumon',
+  BLACKAGUMON: 'agumon',
+  SNOWAGUMON: 'agumon',
+  AGUMON_X: 'agumon_adventure',
+  AGUMON_ADVENTURE: 'agumon_adventure',
+  GREYMON: 'agumon_adventure',
+  GEOGREYMON: 'agumon_adventure',
+  BLACKGREYMON: 'agumon_adventure',
+  METALGREYMON: 'agumon_adventure',
+  METALGREYMON_V: 'agumon_adventure',
+  RIZEGREYMON: 'agumon_adventure',
+  SKULLGREYMON: 'agumon_adventure',
+  WARGREYMON: 'agumon_adventure',
+  WARGREYMON_X: 'agumon_adventure',
+  BLACKWARGREYMON: 'agumon_adventure',
+  SHINEGREYMON: 'agumon_adventure',
+  BLITZGREYMON: 'agumon_adventure',
+  OMNIMON: 'agumon_adventure',
+  OMNIMON_ZWART: 'agumon_adventure',
+  OMNIMON_MERCIFUL: 'agumon_adventure'
+};
+
+const INITIAL_STAGE_MAP = {
+  1: 'agu',
+  2: 'agumon',
+  3: 'agumon_adventure',
+  4: 'agumon_adventure',
+  5: 'agumon_adventure',
+  6: 'agumon_adventure'
+};
+
+const INITIAL_VARIANT_STYLES = {
+  BLACKAGUMON: 'BLACK',
+  SNOWAGUMON: 'SNOW',
+  BLACKGREYMON: 'BLACK',
+  DARKTYRANNOMON: 'SHADOW',
+  METALGREYMON_V: 'SHADOW',
+  SKULLGREYMON: 'HOLY',
+  BLACKWARGREYMON: 'BLACK',
+  OMNIMON_ZWART: 'SHADOW',
+  OMNIMON_MERCIFUL: 'HOLY',
+  AGUMON_X: 'X_CYAN',
+  WARGREYMON_X: 'X_CYAN',
+  SHINEGREYMON: 'GOLD',
+  MAGNAMON: 'GOLD',
+  GUILMON: 'CRIMSON',
+  GROWLMON: 'CRIMSON',
+  WARGROWLMON: 'CRIMSON'
+};
+
+function readPngDimensions(filePath) {
+  try {
+    const fd = fs.openSync(filePath, 'r');
+    const buf = Buffer.alloc(24);
+    fs.readSync(fd, buf, 0, 24, 0);
+    fs.closeSync(fd);
+    if (buf.toString('ascii', 1, 4) === 'PNG') {
+      return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+    }
+  } catch (_) {}
+  return { w: 48, h: 48 };
+}
+
+function naturalSort(a, b) {
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+}
+
+function formatPackLabel(folderName) {
+  return folderName
+    .split(/[_\-]+/)
+    .filter(Boolean)
+    .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
+    .join(' ');
+}
+
+function loadExistingManifest() {
+  if (!fs.existsSync(MANIFEST_FILE)) return null;
+  try {
+    delete require.cache[require.resolve(MANIFEST_FILE)];
+    const mod = require(MANIFEST_FILE);
+    return mod && typeof mod === 'object' ? mod : null;
+  } catch (e) {
+    console.warn('Gagal membaca manifest lama, membuat ulang:', e.message);
+    return null;
+  }
+}
+
+function loadCatalogIds() {
+  const byNorm = new Map();
+  if (!fs.existsSync(CATALOG_FILE)) return byNorm;
+  try {
+    const cat = require(CATALOG_FILE);
+    if (cat && Array.isArray(cat.LIST)) {
+      cat.LIST.forEach((d) => {
+        const idNorm = d.id.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const nameNorm = (d.fullName || d.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (!byNorm.has(idNorm)) byNorm.set(idNorm, d.id);
+        if (nameNorm && !byNorm.has(nameNorm)) byNorm.set(nameNorm, d.id);
+      });
+    }
+  } catch (e) {
+    console.warn('Katalog tidak terbaca untuk auto-match:', e.message);
+  }
+  return byNorm;
+}
+
+function filterValidPaths(list, validSet) {
+  if (!Array.isArray(list)) return [];
+  return list.filter((p) => validSet.has(p));
+}
+
+function autoDetectPoses(bodyFrames) {
+  const paths = bodyFrames.map((f) => f.src);
+  if (paths.length === 0) {
+    return { idle: [], walk: [], eat: [], train: [], attack: [], happy: [], evolve: [], sleep: [], hurt: [] };
+  }
+
+  const byKeyword = (regex) => bodyFrames.filter((f) => regex.test(f.name)).map((f) => f.src);
+
+  const widths = bodyFrames.map((f) => f.w).sort((a, b) => a - b);
+  const heights = bodyFrames.map((f) => f.h).sort((a, b) => a - b);
+  const medW = widths[Math.floor(widths.length / 2)] || 48;
+  const medH = heights[Math.floor(heights.length / 2)] || 48;
+
+  // Heuristik bentuk pixel-art standar Digimon DS/Battle Spirit:
+  // - Tidur / tengkurap: sangat lebar dan rendah (w/h >= 1.8)
+  const flatSleep = bodyFrames.filter((f) => f.w / Math.max(1, f.h) >= 1.8).map((f) => f.src);
+  // - Berdiri normal (idle/walk): rasio mendekati normal & lebar sekitar median
+  const standing = bodyFrames.filter((f) => f.w / Math.max(1, f.h) < 1.65 && f.w <= medW * 1.18 && f.h >= medH * 0.85).map((f) => f.src);
+  // - Pose lebar / tangan terentang (happy/celebrate)
+  const wideAction = bodyFrames.filter((f) => f.w >= medW * 1.15 && f.w / Math.max(1, f.h) < 1.8).map((f) => f.src);
+  // - Pose tinggi / mengaum / angkat senjata (train/attack/evolve)
+  const tallAction = bodyFrames.filter((f) => f.h >= medH * 1.06 && f.w / Math.max(1, f.h) < 1.6).map((f) => f.src);
+
+  const pick = (kwRegex, heuristicList, fallbackSlice) => {
+    const kw = byKeyword(kwRegex);
+    if (kw.length > 0) return kw.slice(0, 6);
+    if (heuristicList.length > 0) return heuristicList.slice(0, 4);
+    return fallbackSlice.length > 0 ? fallbackSlice : [paths[0]];
+  };
+
+  const baseStanding = standing.length > 0 ? standing : paths;
+  const idle = pick(/idle|stand|breath/i, baseStanding, paths.slice(0, 4));
+  const walk = pick(/walk|run|step|move/i, baseStanding.slice(1).concat(baseStanding.slice(0, 1)), paths.slice(0, 4));
+  const eat = pick(/eat|bite|chomp|feed|mouth/i, baseStanding.slice(-4), idle.slice(0, 2));
+  const train = pick(/train|ready|guard|charge|roar/i, tallAction, wideAction.length ? wideAction : idle);
+  const attack = pick(/atk|attack|strike|fire|punch|kick/i, tallAction.length ? tallAction : wideAction, train);
+  const happy = pick(/happy|win|joy|cheer|jump|victory/i, wideAction, idle);
+  const evolve = pick(/evo|evolve|power|glow/i, tallAction.concat(wideAction), happy);
+  const sleep = pick(/sleep|nap|rest|blink|down/i, flatSleep, [idle[0]]);
+  const hurt = pick(/hurt|hit|dmg|damage|ko|fall/i, wideAction.slice(-2), [paths[paths.length - 1] || paths[0]]);
+
+  return { idle, walk, eat, train, attack, happy, evolve, sleep, hurt };
+}
+
+function buildSpriteManifest(existingOverride = null) {
+  const existing = existingOverride || loadExistingManifest() || {};
+  const catalogNormMap = loadCatalogIds();
+
+  const prevPacks = existing.packs || {};
+  const speciesMap = { ...INITIAL_SPECIES_MAP, ...(existing.speciesMap || {}) };
+  const stageMap = { ...INITIAL_STAGE_MAP, ...(existing.stageMap || {}) };
+  const variantStyles = { ...INITIAL_VARIANT_STYLES, ...(existing.variantStyles || {}) };
+  const autoRecolorFallback = existing.autoRecolorFallback !== undefined ? Boolean(existing.autoRecolorFallback) : true;
+
+  const packs = {};
+  const addedPacks = [];
+
+  if (fs.existsSync(SPRITES_DIR)) {
+    const dirs = fs.readdirSync(SPRITES_DIR, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+      .sort(naturalSort);
+
+    dirs.forEach((folderName) => {
+      const packId = folderName.toLowerCase();
+      const fullDir = path.join(SPRITES_DIR, folderName);
+      const files = fs.readdirSync(fullDir)
+        .filter((f) => /\.(png|gif|webp)$/i.test(f))
+        .sort(naturalSort);
+
+      if (files.length === 0) return;
+
+      const allFrames = [];
+      const attackFx = [];
+      let shadow = null;
+      const validPathSet = new Set();
+
+      files.forEach((fname) => {
+        const relPath = `./sprites/${folderName}/${fname}`;
+        validPathSet.add(relPath);
+        const dims = readPngDimensions(path.join(fullDir, fname));
+
+        if (/(^|[_\-])shadow([_\-.]|$)/i.test(fname)) {
+          if (!shadow) shadow = relPath;
+        } else if (/(^|[_\-])(attack|fx|effect|projectile|fire)([_\-.]|$)/i.test(fname)) {
+          attackFx.push(relPath);
+        } else {
+          allFrames.push({ name: fname, src: relPath, w: dims.w, h: dims.h });
+        }
+      });
+
+      const prev = prevPacks[packId] || INITIAL_CURATED_PACKS[packId] || null;
+      const isNew = !prevPacks[packId];
+      if (isNew) addedPacks.push(packId);
+
+      const detectedPoses = autoDetectPoses(allFrames);
+      const finalPoses = {};
+      const poseKeys = ['idle', 'walk', 'eat', 'train', 'attack', 'happy', 'evolve', 'sleep', 'hurt'];
+
+      poseKeys.forEach((pk) => {
+        const prevList = prev && prev.poses ? filterValidPaths(prev.poses[pk], validPathSet) : [];
+        if (prev && prev.curated && prevList.length > 0) {
+          finalPoses[pk] = prevList;
+        } else if (prevList.length > 0 && prev && prev.poses && prev.poses[pk]) {
+          finalPoses[pk] = prevList;
+        } else {
+          finalPoses[pk] = detectedPoses[pk];
+        }
+      });
+
+      const prevAttackFx = prev ? filterValidPaths(prev.attackFx, validPathSet) : [];
+      const finalAttackFx = (prev && prev.curated && prevAttackFx.length > 0) ? prevAttackFx : attackFx;
+
+      const defaultFrame = (prev && prev.defaultFrame && validPathSet.has(prev.defaultFrame))
+        ? prev.defaultFrame
+        : (finalPoses.idle[0] || (allFrames[0] && allFrames[0].src) || `./sprites/${folderName}/${files[0]}`);
+
+      packs[packId] = {
+        id: packId,
+        label: (prev && prev.label) || formatPackLabel(folderName),
+        folder: `./sprites/${folderName}`,
+        defaultFrame,
+        shadow: (prev && prev.shadow && validPathSet.has(prev.shadow)) ? prev.shadow : shadow,
+        curated: Boolean(prev && prev.curated),
+        poses: finalPoses,
+        attackFx: finalAttackFx,
+        allFrames
+      };
+
+      // Auto-cocokkan folder baru ke spesies di DIGI_CATALOG bila nama folder cocok
+      const folderNorm = packId.replace(/[^a-z0-9]/g, '');
+      const matchedSpeciesId = catalogNormMap.get(folderNorm);
+      if (matchedSpeciesId && !speciesMap[matchedSpeciesId]) {
+        speciesMap[matchedSpeciesId] = packId;
+      }
+      // Jika folder exact-match dengan ID spesies (misal folder `greymon` ditambahkan belakangan),
+      // otomatis prioritaskan folder khusus tersebut untuk spesiesnya (gantikan fallback lama)!
+      if (matchedSpeciesId && speciesMap[matchedSpeciesId] && speciesMap[matchedSpeciesId] !== packId) {
+        const currentMapped = speciesMap[matchedSpeciesId];
+        const isGenericFallback = ['agu', 'agumon', 'agumon_adventure'].includes(currentMapped) && !['agu', 'agumon', 'agumon_adventure'].includes(packId);
+        if (isGenericFallback) {
+          speciesMap[matchedSpeciesId] = packId;
+        }
+      }
+    });
+  }
+
+  const nextVersion = Number(existing.version || 0) + 1;
+  return {
+    manifest: {
+      version: nextVersion,
+      updatedAt: new Date().toISOString(),
+      defaultPackId: packs.agumon ? 'agumon' : (Object.keys(packs)[0] || 'agumon'),
+      autoRecolorFallback,
+      packs,
+      speciesMap,
+      stageMap,
+      variantStyles
+    },
+    addedPacks
+  };
+}
+
+function serializeManifestJS(manifestObj) {
+  const json = JSON.stringify(manifestObj, null, 2);
+  return `/**
+ * ============================================================================
+ * DIGI-PULSE D3 PRO ULTIMATE — SPRITE MANIFEST (AUTO-GENERATED & DEV STUDIO)
+ * ============================================================================
+ * File ini dikelola otomatis oleh:
+ *   - Auto-Scanner: \`node tools/scan_sprites.js\` atau \`update_sprites.bat\`
+ *   - Visual Editor: Dev Sprite Studio di dalam aplikasi (khusus Admin/Dev)
+ * Jangan khawatir kehilangan mapping custom: pack dengan \`curated: true\`
+ * selalu dipertahankan saat scan ulang folder \`sprites/\`.
+ */
+(function (root) {
+  'use strict';
+
+  const MANIFEST = ${json};
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = MANIFEST;
+  } else {
+    root.DIGI_SPRITE_MANIFEST = MANIFEST;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+`;
+}
+
+function writeManifestFile(manifestObj) {
+  const content = serializeManifestJS(manifestObj);
+  fs.writeFileSync(MANIFEST_FILE, content, 'utf8');
+  return MANIFEST_FILE;
+}
+
+function bumpMobileCacheVersion() {
+  const swPath = path.join(ROOT_DIR, 'sw.js');
+  if (!fs.existsSync(swPath)) return null;
+  let swText = fs.readFileSync(swPath, 'utf8');
+  const m = swText.match(/digipulse-d3-pro-v(\d+)/);
+  if (!m) return null;
+  const oldVer = Number(m[1]);
+  const newVer = oldVer + 1;
+
+  swText = swText.replace(new RegExp(`digipulse-d3-pro-v${oldVer}`, 'g'), `digipulse-d3-pro-v${newVer}`);
+  swText = swText.replace(new RegExp(`\\?v=${oldVer}`, 'g'), `?v=${newVer}`);
+  fs.writeFileSync(swPath, swText, 'utf8');
+
+  ['index.html', 'digi_pulse_d3_ultimate.html'].forEach((htmlName) => {
+    const hp = path.join(ROOT_DIR, htmlName);
+    if (!fs.existsSync(hp)) return;
+    let hText = fs.readFileSync(hp, 'utf8');
+    hText = hText.replace(new RegExp(`\\?v=${oldVer}`, 'g'), `?v=${newVer}`);
+    fs.writeFileSync(hp, hText, 'utf8');
+  });
+
+  return { oldVer, newVer };
+}
+
+if (require.main === module) {
+  const args = process.argv.slice(2);
+  const doBump = args.includes('--bump');
+  const { manifest, addedPacks } = buildSpriteManifest();
+  writeManifestFile(manifest);
+  const packIds = Object.keys(manifest.packs);
+  console.log(`✅ Manifest sprite diperbarui: js/sprite_manifest.js`);
+  console.log(`   Total folder pack : ${packIds.length} (${packIds.join(', ')})`);
+  console.log(`   Folder pack baru  : ${addedPacks.length > 0 ? addedPacks.join(', ') : '(tidak ada)'}`);
+  console.log(`   Spesies terpetakan: ${Object.keys(manifest.speciesMap).length}`);
+  if (doBump || addedPacks.length > 0) {
+    const bumped = bumpMobileCacheVersion();
+    if (bumped) {
+      console.log(`   Cache versi mobile: v${bumped.oldVer} -> v${bumped.newVer} (sw.js & HTML ikut terupdate!)`);
+    }
+  }
+}
+
+module.exports = {
+  buildSpriteManifest,
+  serializeManifestJS,
+  writeManifestFile,
+  bumpMobileCacheVersion,
+  loadExistingManifest,
+  MANIFEST_FILE
+};

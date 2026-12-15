@@ -14,7 +14,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./css/offline_fallback.css?v=6" />
+  <link rel="stylesheet" href="./css/offline_fallback.css?v=7" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -509,12 +509,15 @@
       <button data-theme="theme-pearl"   class="theme-dot w-4 h-4 rounded-full bg-slate-200 border border-sky-400 shadow" title="Pearl Frost"></button>
     </div>
 
-    <!-- Install App + Dev Testing Buttons -->
+    <!-- Install App + Admin/Dev Controls (Tersembunyi dari player biasa) -->
     <div class="flex items-center gap-1">
       <button id="installAppBtn" class="px-2 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-300 text-xs font-bold transition" title="Install Aplikasi ke HP">
         📲
       </button>
-      <button id="openDevBtn" class="px-2 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 text-xs font-bold transition">
+      <button id="openStudioBtn" class="hidden px-2 py-1.5 rounded-xl bg-fuchsia-500/20 hover:bg-fuchsia-500/35 border border-fuchsia-400/50 text-fuchsia-200 text-xs font-bold transition" title="Dev Sprite Studio (Admin)">
+        🎨
+      </button>
+      <button id="openDevBtn" class="hidden px-2 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 text-xs font-bold transition" title="Tamer Dev Panel (Admin)">
         ⚡ Dev
       </button>
     </div>
@@ -530,7 +533,7 @@
     <!-- LCD Bezel -->
     <div class="lcd-bezel">
       <div class="bezel-header">
-        <span class="bezel-brand">DIGI-PULSE D3 PRO</span>
+        <span id="bezelBrandTrigger" class="bezel-brand" title="Digi-Pulse D3 Pro">DIGI-PULSE D3 PRO</span>
         <div class="flex items-center gap-1.5">
           <span id="dayNightBadge" class="text-[9px] font-extrabold text-slate-800">☀️ CERAH</span>
           <span id="alertBadge" class="text-[9px] font-extrabold text-red-600 hidden animate-pulse">CALL!</span>
@@ -792,7 +795,14 @@
         <button id="devTriggerVisitor" class="p-2.5 rounded-xl bg-pink-600/30 hover:bg-pink-600/50 border border-pink-500 text-pink-200">🌠 Bintang Data</button>
         <button id="devRefillAll" class="p-2.5 rounded-xl bg-teal-600/30 hover:bg-teal-600/50 border border-teal-500 text-teal-200">❤️ Full &amp; Bond+</button>
       </div>
-      <div class="pt-2 border-t border-slate-800">
+      <div class="pt-2 border-t border-slate-800 space-y-2">
+        <button id="devOpenStudio" class="w-full p-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-500 hover:to-indigo-500 border border-fuchsia-400/60 text-white text-xs font-extrabold shadow-lg">
+          🎨 Buka Dev Sprite Studio (Pose &amp; Recolor)
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="devChangePin" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold">🔑 Ganti PIN</button>
+          <button id="devLockAdmin" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 text-[11px] font-bold">🔒 Kunci Admin</button>
+        </div>
         <button id="devResetSave" class="w-full p-2.5 rounded-xl bg-rose-600/30 hover:bg-rose-600/50 border border-rose-500 text-rose-200 text-xs font-bold">
           🗑️ Reset Total Save Data
         </button>
@@ -827,16 +837,66 @@
     </div>
   </div>
 
+  <!-- ===================================================================== -->
+  <!-- MODAL 6: ADMIN / DEV PIN UNLOCK GATE                                  -->
+  <!-- ===================================================================== -->
+  <div id="adminPinModal" class="modal-backdrop hidden" style="z-index: 70;">
+    <div class="w-full max-w-xs bg-slate-900 border-2 border-amber-500/60 rounded-3xl p-4 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="pixel-font text-[10px] text-amber-400">🔐 ADMIN / DEV ACCESS</h2>
+        <button id="closeAdminPinModal" class="w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">✕</button>
+      </div>
+      <p class="text-[11px] text-slate-300">Masukkan PIN Admin untuk membuka <strong>Dev Panel</strong> &amp; <strong>Dev Sprite Studio</strong>:</p>
+      <input id="adminPinInput" type="password" inputmode="numeric" maxlength="12" placeholder="Masukkan PIN..." class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-center text-sm font-extrabold tracking-widest text-white focus:outline-none focus:border-amber-400" />
+      <div id="adminPinError" class="hidden text-[11px] font-bold text-rose-400 text-center"></div>
+      <div class="flex gap-2">
+        <button id="cancelAdminPinBtn" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">Batal</button>
+        <button id="submitAdminPinBtn" class="flex-1 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold">Buka Kunci</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 7: DEV SPRITE STUDIO (VISUAL POSE MAPPER, RECOLOR & SYNC)       -->
+  <!-- ===================================================================== -->
+  <div id="spriteStudioModal" class="modal-backdrop hidden" style="z-index: 65;">
+    <div class="w-full max-w-lg max-h-[92dvh] bg-slate-900 border-2 border-fuchsia-500/60 rounded-3xl p-3.5 shadow-2xl flex flex-col">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🎨</span>
+          <div>
+            <h2 class="pixel-font text-[10px] text-fuchsia-300">DEV SPRITE STUDIO</h2>
+            <div id="studioServerBadge" class="text-[9px] font-bold text-slate-400">Mode Browser (Export File)</div>
+          </div>
+        </div>
+        <button id="closeSpriteStudioModal" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <!-- 3 Studio Tabs -->
+      <div class="grid grid-cols-3 gap-1 my-2 text-[10px] font-extrabold">
+        <button data-stab="POSE"    class="studio-tab py-1.5 px-1 rounded-xl bg-fuchsia-600 text-white text-center">🎬 POSE</button>
+        <button data-stab="SPECIES" class="studio-tab py-1.5 px-1 rounded-xl bg-slate-800 text-slate-300 text-center">🔗 SPESIES &amp; WARNA</button>
+        <button data-stab="SYNC"    class="studio-tab py-1.5 px-1 rounded-xl bg-slate-800 text-slate-300 text-center">💾 SIMPAN &amp; SYNC</button>
+      </div>
+
+      <div id="spriteStudioContent" class="flex-1 overflow-y-auto custom-scroll pr-1 space-y-2.5 text-xs">
+        <!-- Populated dynamically via dev_sprite_studio.js -->
+      </div>
+    </div>
+  </div>
+
   <!-- Optional Serverless WebRTC P2P Library (Graceful offline fallback) -->
   <script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 
   <!-- Modular Classic Scripts (100% compatible with both file:// and HTTPS PWA!) -->
-  <script src="./js/digimon_catalog.js?v=6"></script>
-  <script src="./js/sprite_assets.js?v=6"></script>
-  <script src="./js/sprite_engine.js?v=6"></script>
-  <script src="./js/hd_renderer.js?v=6"></script>
-  <script src="./js/audio_engine.js?v=6"></script>
-  <script src="./js/online_link.js?v=6"></script>
-  <script src="./js/game_engine.js?v=6"></script>
+  <script src="./js/digimon_catalog.js?v=7"></script>
+  <script src="./js/sprite_manifest.js?v=7"></script>
+  <script src="./js/sprite_assets.js?v=7"></script>
+  <script src="./js/sprite_engine.js?v=7"></script>
+  <script src="./js/hd_renderer.js?v=7"></script>
+  <script src="./js/audio_engine.js?v=7"></script>
+  <script src="./js/online_link.js?v=7"></script>
+  <script src="./js/game_engine.js?v=7"></script>
+  <script src="./js/dev_sprite_studio.js?v=7"></script>
 </body>
 </html>

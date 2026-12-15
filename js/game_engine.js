@@ -31,10 +31,13 @@
     return SPR.renderPreviewDataURL(sp, 'COLOR', silhouette);
   }
 
-  function getCardImgStyle(silhouette = false) {
+  function getCardImgStyle(silhouette = false, sp = null) {
     if (isSpriteMode()) {
-      const sil = silhouette ? 'filter:brightness(0) saturate(0) opacity(0.65);' : '';
-      return `image-rendering:pixelated;image-rendering:crisp-edges;object-fit:contain;${sil}`;
+      if (silhouette) {
+        return 'image-rendering:pixelated;image-rendering:crisp-edges;object-fit:contain;filter:brightness(0) saturate(0) opacity(0.65);';
+      }
+      const vf = (sp && SPR_ASSETS && SPR_ASSETS.getVariantCssFilter) ? SPR_ASSETS.getVariantCssFilter(sp) : '';
+      return `image-rendering:pixelated;image-rendering:crisp-edges;object-fit:contain;${vf ? 'filter:' + vf + ';' : ''}`;
     }
     return isHDMode() ? '' : 'image-rendering:pixelated;image-rendering:crisp-edges;';
   }
@@ -2985,7 +2988,7 @@
             ? `<canvas id="inspectorCanvas" width="192" height="192" class="w-full h-full sprite-pixel-canvas"></canvas>`
             : (isHDMode()
               ? `<canvas id="inspectorCanvas" width="160" height="160" class="w-full h-full"></canvas>`
-              : `<img src="${sprUrl}" class="w-16 h-16 sprite-pixel-img" style="${getCardImgStyle(!owned)}" ${getCardImgFallbackAttr()} />`)}
+              : `<img src="${sprUrl}" class="w-16 h-16 sprite-pixel-img" style="${getCardImgStyle(!owned, sp)}" ${getCardImgFallbackAttr()} />`)}
           <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-slate-950/85 border border-slate-700 text-[8.5px] font-extrabold text-slate-300">#${String(sp.dexNo).padStart(4,'0')}</span>
         </div>
         <div class="flex-1 min-w-0 space-y-1">
@@ -3174,7 +3177,7 @@
           </div>
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
-              ${actImg ? `<img src="${actImg}" class="w-16 h-16 bg-slate-950 rounded-xl p-1 border border-slate-600 shrink-0 sprite-pixel-img" style="${getCardImgStyle(false)}" ${getCardImgFallbackAttr()} />` : `<div class="w-16 h-16 bg-slate-950 rounded-xl flex items-center justify-center text-xl border border-slate-700">🥚</div>`}
+              ${actImg ? `<img src="${actImg}" class="w-16 h-16 bg-slate-950 rounded-xl p-1 border border-slate-600 shrink-0 sprite-pixel-img" style="${getCardImgStyle(false, activeSp)}" ${getCardImgFallbackAttr()} />` : `<div class="w-16 h-16 bg-slate-950 rounded-xl flex items-center justify-center text-xl border border-slate-700">🥚</div>`}
               <div class="min-w-0">
                 <div class="font-extrabold text-sm text-white truncate">${activeSp ? activeSp.fullName : p.name}</div>
                 <div class="text-[10px] text-slate-400">Stage ${p.stage} • ${p.attr} ${activeSp ? '• ' + activeSp.rarity : ''}</div>
@@ -3214,7 +3217,7 @@
           html += `
             <div class="flex items-center justify-between p-2 rounded-2xl bg-slate-800/90 border border-slate-700 gap-2">
               <div class="flex items-center gap-2 min-w-0 cursor-pointer inspect-bank-item" data-species="${sp.id}">
-                <img src="${sprUrl}" class="w-12 h-12 bg-slate-950 rounded-xl p-0.5 border shrink-0 sprite-pixel-img" style="border-color:${rar.border};${getCardImgStyle(false)}" ${getCardImgFallbackAttr()} />
+                <img src="${sprUrl}" class="w-12 h-12 bg-slate-950 rounded-xl p-0.5 border shrink-0 sprite-pixel-img" style="border-color:${rar.border};${getCardImgStyle(false, sp)}" ${getCardImgFallbackAttr()} />
                 <div class="min-w-0">
                   <div class="font-bold text-white truncate">${sp.fullName}</div>
                   <div class="text-[10px] text-slate-400"><span style="color:${rar.color}">${sp.stageName}</span> • ${sp.attr} • HP ${sp.hp}</div>
@@ -3340,7 +3343,7 @@
         const sprUrl = getCardPreviewUrl(t, !owned);
         return `
           <button data-inspect="${t.id}" class="evo-preview-btn flex items-center gap-2 p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left">
-            <img src="${sprUrl}" class="w-10 h-10 bg-slate-950 rounded-lg p-0.5 sprite-pixel-img" style="${getCardImgStyle(!owned)}" ${getCardImgFallbackAttr()} />
+            <img src="${sprUrl}" class="w-10 h-10 bg-slate-950 rounded-lg p-0.5 sprite-pixel-img" style="${getCardImgStyle(!owned, t)}" ${getCardImgFallbackAttr()} />
             <div class="min-w-0">
               <div class="font-bold text-[11px] text-white truncate">${owned ? t.fullName : '???'}</div>
               <div class="text-[9px] text-sky-300">${t.stageName} • ${t.attr}</div>
@@ -3371,7 +3374,7 @@
 
           ${preview ? `
             <div class="p-2.5 rounded-xl bg-slate-950/80 border border-amber-400/40 flex items-center gap-3">
-              <img src="${getCardPreviewUrl(preview.result, !state.digidex.includes(preview.result.id))}" class="w-12 h-12 bg-slate-900 rounded-xl p-0.5 border border-amber-400/50 sprite-pixel-img" style="${getCardImgStyle(!state.digidex.includes(preview.result.id))}" ${getCardImgFallbackAttr()} />
+              <img src="${getCardPreviewUrl(preview.result, !state.digidex.includes(preview.result.id))}" class="w-12 h-12 bg-slate-900 rounded-xl p-0.5 border border-amber-400/50 sprite-pixel-img" style="${getCardImgStyle(!state.digidex.includes(preview.result.id), preview.result)}" ${getCardImgFallbackAttr()} />
               <div class="flex-1 min-w-0">
                 <div class="text-[10px] font-extrabold ${preview.isCanonRecipe ? 'text-amber-300' : 'text-sky-300'}">${preview.isCanonRecipe ? '⭐ RESEP CANON LEGENDARIS!' : '✨ HASIL SINTESIS DNA'}</div>
                 <div class="font-extrabold text-sm text-white truncate">${state.digidex.includes(preview.result.id) ? preview.result.fullName : '??? (' + preview.result.stageName + ' ' + preview.result.rarity + ')'}</div>
@@ -3647,7 +3650,7 @@
                   return `
                     <button data-inspect="${sp.id}" class="gacha-pick p-1 rounded-lg bg-slate-900 border flex flex-col items-center text-center relative" style="border-color:${rar.color}">
                       ${isNew ? `<span class="absolute -top-1 -right-1 px-1 rounded bg-emerald-500 text-[7px] font-extrabold text-slate-950">NEW</span>` : ''}
-                      <img src="${getCardPreviewUrl(sp, false)}" class="w-12 h-12 sprite-pixel-img" style="${getCardImgStyle(false)}" ${getCardImgFallbackAttr()} />
+                      <img src="${getCardPreviewUrl(sp, false)}" class="w-12 h-12 sprite-pixel-img" style="${getCardImgStyle(false, sp)}" ${getCardImgFallbackAttr()} />
                       <span class="text-[8px] font-bold text-white truncate w-full">${sp.name}</span>
                     </button>
                   `;
@@ -3809,7 +3812,7 @@
             return `
               <button data-inspect="${sp.id}" class="dex-card p-1.5 rounded-2xl border ${unlocked ? 'bg-slate-800/90 hover:bg-slate-800' : 'bg-slate-900/70 border-slate-800'} flex flex-col items-center text-center transition relative" style="${unlocked ? 'border-color:' + rar.border : ''}">
                 <span class="absolute top-1 left-1.5 text-[8px] font-bold text-slate-500">#${String(sp.dexNo).padStart(4,'0')}</span>
-                <img src="${sprUrl}" class="w-16 h-16 mt-2 mb-0.5 sprite-pixel-img" style="${getCardImgStyle(!unlocked)}" ${getCardImgFallbackAttr()} />
+                <img src="${sprUrl}" class="w-16 h-16 mt-2 mb-0.5 sprite-pixel-img" style="${getCardImgStyle(!unlocked, sp)}" ${getCardImgFallbackAttr()} />
                 <div class="font-extrabold text-[9.5px] ${unlocked ? 'text-white' : 'text-slate-500'} truncate w-full">${unlocked ? sp.fullName : '???'}</div>
                 <div class="text-[8px] font-bold" style="color:${unlocked ? rar.color : '#475569'}">${unlocked ? sp.stageName : 'LOCKED'}</div>
               </button>
@@ -4562,12 +4565,12 @@
           ` : `
             <div class="grid grid-cols-2 gap-2 pt-1">
               <div class="p-2 rounded-xl bg-slate-900/90 border border-sky-500/40 text-center">
-                <img src="${getCardPreviewUrl(mySp, false)}" class="w-16 h-16 mx-auto sprite-pixel-img" style="${getCardImgStyle(false)}" ${getCardImgFallbackAttr()} />
+                <img src="${getCardPreviewUrl(mySp, false)}" class="w-16 h-16 mx-auto sprite-pixel-img" style="${getCardImgStyle(false, mySp)}" ${getCardImgFallbackAttr()} />
                 <div class="text-[10px] font-extrabold text-sky-300 truncate">${myProf.tamer}</div>
                 <div class="text-[9px] text-white truncate">${mySp.fullName}</div>
               </div>
               <div class="p-2 rounded-xl bg-slate-900/90 border border-rose-500/40 text-center">
-                <img src="${remSp ? getCardPreviewUrl(remSp, false) : ''}" class="w-16 h-16 mx-auto sprite-pixel-img" style="${getCardImgStyle(false)}" ${getCardImgFallbackAttr()} />
+                <img src="${remSp ? getCardPreviewUrl(remSp, false) : ''}" class="w-16 h-16 mx-auto sprite-pixel-img" style="${getCardImgStyle(false, remSp)}" ${getCardImgFallbackAttr()} />
                 <div class="text-[10px] font-extrabold text-rose-300 truncate">${rem.tamer}</div>
                 <div class="text-[9px] text-white truncate">${remSp ? remSp.fullName : rem.name}</div>
               </div>
@@ -4759,7 +4762,7 @@
             <span class="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 font-bold">SERAGAM SEDUNIA</span>
           </div>
           <div class="flex items-center gap-3">
-            <img src="${getCardPreviewUrl(bSp, false)}" class="w-16 h-16 bg-slate-950 rounded-2xl p-1 border border-rose-400/60 shrink-0 sprite-pixel-img" style="${getCardImgStyle(false)}" ${getCardImgFallbackAttr()} />
+            <img src="${getCardPreviewUrl(bSp, false)}" class="w-16 h-16 bg-slate-950 rounded-2xl p-1 border border-rose-400/60 shrink-0 sprite-pixel-img" style="${getCardImgStyle(false, bSp)}" ${getCardImgFallbackAttr()} />
             <div class="flex-1 min-w-0">
               <div class="font-extrabold text-sm text-white truncate">${bSp.fullName}</div>
               <div class="text-[10px] text-amber-300 font-bold">${bSp.stageName} • ${bSp.rarity} • ${bSp.attr}</div>
@@ -4778,7 +4781,7 @@
             return `
               <div class="flex items-center justify-between p-2 rounded-2xl bg-slate-800/90 border ${done ? 'border-emerald-500/40' : 'border-slate-700'} gap-2">
                 <div class="flex items-center gap-2 min-w-0">
-                  <img src="${getCardPreviewUrl(ch.species, false)}" class="w-12 h-12 bg-slate-950 rounded-xl p-0.5 border border-slate-600 shrink-0 sprite-pixel-img" style="${getCardImgStyle(false)}" ${getCardImgFallbackAttr()} />
+                  <img src="${getCardPreviewUrl(ch.species, false)}" class="w-12 h-12 bg-slate-950 rounded-xl p-0.5 border border-slate-600 shrink-0 sprite-pixel-img" style="${getCardImgStyle(false, ch.species)}" ${getCardImgFallbackAttr()} />
                   <div class="min-w-0">
                     <div class="font-bold text-white text-[11px] truncate">#${ch.tier} ${ch.tamer} (${ch.rating} BP)</div>
                     <div class="text-[10px] text-slate-400 truncate">${ch.species.fullName} • +${ch.bitsReward}🪙 +${ch.bpReward}BP</div>
@@ -5110,6 +5113,45 @@
   if (state.backlightOn) document.getElementById('lcdWrapper').classList.add('backlight-on');
   if (!state.pet.lightsOn) document.getElementById('lcdWrapper').classList.add('lights-off');
   if (!state.initialized) openStarterModal(false);
+  // Bridge aman untuk Dev Sprite Studio (Admin) agar dapat 1-klik menguji sprite di layar utama
+  window.DIGI_ENGINE_API = {
+    equipSpeciesForTest(speciesId) {
+      const sp = CAT.DB[speciesId];
+      if (!sp) return false;
+      const rec = createPetRecordFromSpecies(sp.id);
+      if (!rec) return false;
+      if (state.pet && state.pet.stage >= 1 && state.pet.speciesId !== sp.id) {
+        // Simpan partner lama ke bank bila belum ada agar save user tidak hilang!
+        const alreadyInBank = state.bank.some(b => b.uid === state.pet.uid);
+        if (!alreadyInBank) state.bank.unshift({ ...state.pet });
+      }
+      state.pet = rec;
+      state.initialized = true;
+      state.displayMode = 'SPRITE';
+      unlockDigidex(sp.id);
+      ui.mode = 'HOME';
+      petAI.behavior = 'IDLE';
+      petAI.behaviorTimer = 240;
+      document.getElementById('starterModal').classList.add('hidden');
+      document.getElementById('lcdWrapper').classList.remove('lights-off');
+      saveGame();
+      SFX.playDigimonCry(sp);
+      setPartnerSpeech(`🎨 Uji Sprite: ${sp.fullName} aktif di layar utama!`);
+      return true;
+    },
+    getActiveSpeciesId() {
+      return state.pet && state.pet.speciesId ? state.pet.speciesId : 'AGUMON';
+    },
+    setSpeech(msg) {
+      setPartnerSpeech(msg);
+    },
+    refreshUI() {
+      updateTopBottomHUD();
+      const labModal = document.getElementById('labModal');
+      if (labModal && !labModal.classList.contains('hidden')) renderLabContent();
+    }
+  };
+
   handleIncomingUrlParams();
   requestAnimationFrame(updateAndRender);
 })();

@@ -7,19 +7,21 @@
  *   saat offline.
  * - Aset statis berat (sprites/*.png, icons/*.png): Stale-While-Revalidate.
  */
-const CACHE_NAME = 'digipulse-d3-pro-v6';
+const CACHE_NAME = 'digipulse-d3-pro-v7';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './css/offline_fallback.css?v=6',
-  './js/digimon_catalog.js?v=6',
-  './js/sprite_assets.js?v=6',
-  './js/sprite_engine.js?v=6',
-  './js/hd_renderer.js?v=6',
-  './js/audio_engine.js?v=6',
-  './js/online_link.js?v=6',
-  './js/game_engine.js?v=6',
+  './css/offline_fallback.css?v=7',
+  './js/digimon_catalog.js?v=7',
+  './js/sprite_manifest.js?v=7',
+  './js/sprite_assets.js?v=7',
+  './js/sprite_engine.js?v=7',
+  './js/hd_renderer.js?v=7',
+  './js/audio_engine.js?v=7',
+  './js/online_link.js?v=7',
+  './js/game_engine.js?v=7',
+  './js/dev_sprite_studio.js?v=7',
   './sprites/agumon/agumon_3.png',
   './sprites/agumon/agumon_shadow_1.png',
   './sprites/agu/agu_3.png',
