@@ -657,10 +657,10 @@
       <div class="flex gap-1.5">
         <input id="studioSpeciesSearch" type="text" value="${studioState.speciesSearch}" placeholder="Cari Digimon (misal: Greymon, WarGreymon)..." class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-fuchsia-400" />
         <select id="studioSpeciesFilter" class="bg-slate-800 border border-slate-600 rounded-xl px-2 py-1.5 text-[10px] font-bold text-white">
+          <option value="ALL" ${studioState.speciesFilterMode === 'ALL' ? 'selected' : ''}>Semua (${CAT.LIST.length})</option>
           <option value="CANON" ${studioState.speciesFilterMode === 'CANON' ? 'selected' : ''}>Canon (${canonList.length})</option>
           <option value="UNMAPPED" ${studioState.speciesFilterMode === 'UNMAPPED' ? 'selected' : ''}>Belum Ada Pack</option>
           <option value="MAPPED" ${studioState.speciesFilterMode === 'MAPPED' ? 'selected' : ''}>Sudah Dipetakan</option>
-          <option value="ALL" ${studioState.speciesFilterMode === 'ALL' ? 'selected' : ''}>Semua (${allSpecies.length})</option>
         </select>
       </div>
 
@@ -692,7 +692,7 @@
               </div>
               <div class="grid grid-cols-2 gap-1.5">
                 <select data-map-sp="${sp.id}" class="studio-map-pack bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-white">
-                  <option value="" ${!explicitPack ? 'selected' : ''}>Auto Stage (${ASSETS.resolveSpritePackId(sp)})</option>
+                  <option value="" ${!explicitPack ? 'selected' : ''}>Auto (${ASSETS.resolveSpritePackId(sp)})</option>
                   ${packIds.map((pid) => `<option value="${pid}" ${explicitPack === pid ? 'selected' : ''}>📁 ${pid}</option>`).join('')}
                 </select>
                 <select data-recolor-sp="${sp.id}" class="studio-map-recolor bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[10px] text-white">

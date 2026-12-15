@@ -192,12 +192,22 @@
       }
     }
 
-    const record = { img: new Image(), status: 'loading', src };
+    const record = { img: new Image(), status: 'loading', src, retries: 0 };
     record.img.decoding = 'async';
     record.img.onload = () => {
       record.status = (record.img.naturalWidth > 0 && record.img.naturalHeight > 0) ? 'loaded' : 'error';
     };
     record.img.onerror = () => {
+      // Auto-retry hingga 2x bila sinyal HP tersendat sesaat, agar tidak langsung jatuh ke gambar Agumon!
+      if (record.retries < 2 && typeof setTimeout === 'function' && !src.startsWith('blob:') && !src.startsWith('data:')) {
+        record.retries++;
+        record.status = 'loading';
+        const retryUrl = src + (src.includes('?') ? '&' : '?') + 'r=' + record.retries;
+        setTimeout(() => {
+          if (record.status === 'loading') record.img.src = retryUrl;
+        }, 700 * record.retries);
+        return;
+      }
       record.status = 'error';
     };
     record.img.src = src;
@@ -254,7 +264,21 @@
   function handleImgError(imgEl) {
     if (!imgEl) return;
     const step = imgEl.dataset ? imgEl.dataset.spriteFallbackStep : '';
-    if (step !== '1') {
+    const origSrc = (imgEl.dataset && imgEl.dataset.origSrc) || imgEl.getAttribute('src') || '';
+    // Langkah 0: retry URL asli 1x (mengatasi antrean download 36 kartu Digidex paralel di HP)
+    if (!step && origSrc && origSrc !== DEFAULT_SPRITE_PATH && !origSrc.startsWith('data:') && !origSrc.startsWith('blob:')) {
+      if (imgEl.dataset) {
+        imgEl.dataset.origSrc = origSrc;
+        imgEl.dataset.spriteFallbackStep = 'retry';
+      }
+      setTimeout(() => {
+        if (imgEl && imgEl.dataset && imgEl.dataset.spriteFallbackStep === 'retry') {
+          imgEl.src = origSrc + (origSrc.includes('?') ? '&' : '?') + 'r=1';
+        }
+      }, 450);
+      return;
+    }
+    if (step !== '1' && step !== '2') {
       if (imgEl.dataset) imgEl.dataset.spriteFallbackStep = '1';
       if (imgEl.getAttribute('src') !== DEFAULT_SPRITE_PATH) {
         imgEl.src = DEFAULT_SPRITE_PATH;
@@ -415,15 +439,30 @@
     // Lazy preload hanya pack Digimon yang benar-benar tampil di layar (ringan di HP!)
     if (pack) preloadPack(pack);
 
-    let rec = pickLoadedFromPaths(getPoseListWithFallback(pack, stateKey), frameIdx);
+    const posePaths = getPoseListWithFallback(pack, stateKey);
+    let rec = pickLoadedFromPaths(posePaths, frameIdx);
     if (rec) return { ...rec, pack, stateKey, isFallback: false };
 
-    rec = pickLoadedFromPaths(getPoseListWithFallback(pack, 'idle'), frameIdx);
+    const idlePaths = getPoseListWithFallback(pack, 'idle');
+    rec = pickLoadedFromPaths(idlePaths, frameIdx);
     if (rec) return { ...rec, pack, stateKey, isFallback: true };
 
+    let packStillLoading = false;
     if (pack && pack.defaultFrame) {
       const dRec = ensureImageLoaded(pack.defaultFrame);
       if (dRec && dRec.status === 'loaded') return { ...dRec, pack, stateKey, isFallback: true };
+      if (dRec && dRec.status === 'loading') packStillLoading = true;
+    }
+    if (!packStillLoading) {
+      for (let i = 0; i < posePaths.length; i++) {
+        const pr = imageCache.get(posePaths[i]);
+        if (pr && pr.status === 'loading') { packStillLoading = true; break; }
+      }
+    }
+    // Saat sprite asli Digimon sedang diunduh di jaringan HP, JANGAN tampilkan gambar Agumon!
+    // Tampilkan efek hologram loading sebentar sampai gambar aslinya selesai termuat.
+    if (packStillLoading && defPack && pack && pack !== defPack) {
+      return { img: null, loading: true, pack, stateKey, isFallback: false };
     }
 
     if (defPack && defPack !== pack) {
@@ -734,7 +773,22 @@
     } = options;
 
     const frame = resolveDrawableFrame(digimon, animState, nowMs, forcedPackId);
-    if (!frame || !frame.img) return false;
+    if (!frame) return false;
+    // Efek hologram digital tipis saat sprite PNG asli sedang diunduh (tanpa menipu user dengan gambar Agumon!)
+    if (frame.loading || !frame.img) {
+      const pulse = 0.45 + 0.35 * Math.sin((nowMs || 0) * 0.01);
+      const r = compact ? 14 : 26;
+      ctx.save();
+      ctx.strokeStyle = `rgba(56, 189, 248, ${pulse.toFixed(2)})`;
+      ctx.fillStyle = `rgba(14, 165, 233, ${(pulse * 0.28).toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(Math.round(footX), Math.round(footY - r), r, Math.round(r * 1.15), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      return true;
+    }
 
     const img = frame.img;
     const scale = computeEvenPixelScale(img.naturalWidth, img.naturalHeight, {

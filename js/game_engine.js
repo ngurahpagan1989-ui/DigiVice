@@ -5009,7 +5009,7 @@
             ${pwa.isStandalone ? '✅ SUDAH TERINSTALL DI HP' : '📲 INSTALL APLIKASI KE HP SEKARANG'}
           </button>
           <button id="forceUpdateAppBtn" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-sky-400/40 text-sky-200 font-bold text-[11px]">
-            🔄 Cek &amp; Muat Update Terbaru (Save Aman!)
+            🔄 Cek &amp; Muat Update Terbaru (v13 • ${CAT.TOTAL_COUNT} Sprite)
           </button>
         </div>
 
