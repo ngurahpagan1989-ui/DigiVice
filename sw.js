@@ -1,21 +1,25 @@
 /**
  * ============================================================================
- * DIGI-PULSE D3 PRO ULTIMATE — OFFLINE-FIRST PWA SERVICE WORKER (ZERO DATABASE)
+ * DIGI-PULSE D3 PRO ULTIMATE — OFFLINE-FIRST PWA SERVICE WORKER (AUTO-UPDATE)
  * ============================================================================
+ * - Kode aplikasi (.html, .js, .css, .webmanifest): Network-First agar HP/PWA
+ *   SELALU langsung menerima update terbaru saat online, dengan fallback cache
+ *   saat offline.
+ * - Aset statis berat (sprites/*.png, icons/*.png): Stale-While-Revalidate.
  */
-const CACHE_NAME = 'digipulse-d3-pro-v5';
+const CACHE_NAME = 'digipulse-d3-pro-v6';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './css/offline_fallback.css',
-  './js/digimon_catalog.js',
-  './js/sprite_assets.js',
-  './js/sprite_engine.js',
-  './js/hd_renderer.js',
-  './js/audio_engine.js',
-  './js/online_link.js',
-  './js/game_engine.js',
+  './css/offline_fallback.css?v=6',
+  './js/digimon_catalog.js?v=6',
+  './js/sprite_assets.js?v=6',
+  './js/sprite_engine.js?v=6',
+  './js/hd_renderer.js?v=6',
+  './js/audio_engine.js?v=6',
+  './js/online_link.js?v=6',
+  './js/game_engine.js?v=6',
   './sprites/agumon/agumon_3.png',
   './sprites/agumon/agumon_shadow_1.png',
   './sprites/agu/agu_3.png',
@@ -44,31 +48,57 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Do not cache PeerJS / WebRTC signaling traffic
+  // Jangan cache traffic signaling WebRTC / PeerJS
   if (url.hostname.includes('peerjs') || url.protocol === 'ws:' || url.protocol === 'wss:') {
     return;
   }
 
-  // Navigation requests: network-first with cached index.html fallback (preserves ?duel=... query params!)
+  // 1. Navigasi halaman HTML: Network-First dengan bypass HTTP disk-cache
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy)).catch(() => {});
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy)).catch(() => {});
+          }
           return res;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(() => caches.match('./index.html', { ignoreSearch: true }))
     );
     return;
   }
 
-  // Same-origin core assets & CDN assets (Tailwind/Fonts/PeerJS): Stale-While-Revalidate
+  // 2. File kode lokal (JS, CSS, HTML, manifest): Network-First agar versi mobile selalu terbaru!
+  const isSameOrigin = url.origin === self.location.origin;
+  const isCodeAsset = isSameOrigin && /\.(js|css|html|webmanifest)$/i.test(url.pathname);
+  if (isCodeAsset) {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((netRes) => {
+          if (netRes && netRes.status === 200) {
+            const clone = netRes.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
+          }
+          return netRes;
+        })
+        .catch(() => caches.match(req, { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // 3. Aset gambar (sprites/*.png, icons/*.png) & CDN: Stale-While-Revalidate
   event.respondWith(
     caches.match(req).then((cached) => {
       const fetchPromise = fetch(req)

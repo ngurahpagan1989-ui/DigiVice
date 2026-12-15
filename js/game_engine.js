@@ -363,9 +363,8 @@
     ballY: 74,
     ballVx: 0.8,
     ballVy: -1.6,
-    visitor: null,    // { species, x, timer, greeted }
     shootingStar: null, // { x, y, vx, vy, active }
-    eventCooldown: 900, // frames (~15s initial)
+    eventCooldown: 1400, // frames (~23s initial)
     speechText: 'Siap berpetualang di Dunia Digital!'
   };
 
@@ -619,31 +618,15 @@
       }
     }
 
-    // Living Surprise World Events (Stray Visitor or Shooting Star!)
+    // Ambient Shooting Star Event (tanpa memunculkan Digimon liar sembarang)
     petAI.eventCooldown--;
-    if (petAI.eventCooldown <= 0 && !petAI.visitor && !petAI.shootingStar) {
-      petAI.eventCooldown = 1400 + Math.floor(Math.random() * 1200);
-      if (Math.random() < 0.65) {
-        const wildSp = CAT.pickWildForBiome(p.questArea || 1, state.weather, p.stage);
-        petAI.visitor = {
-          species: wildSp,
-          x: petAI.x > 70 ? 12 : 122,
-          timer: 650,
-          greeted: false
-        };
-        SFX.beepAlert();
-        setPartnerSpeech(`Ada ${wildSp.fullName} liar berkunjung! Ketuk dia di layar!`);
-      } else {
-        petAI.shootingStar = { x: 148, y: 18, vx: -1.1, vy: 0.35, active: true };
-        SFX.beepSelect();
-        setPartnerSpeech('🌠 Bintang Data jatuh! Cepat ketuk di layar!');
-      }
+    if (petAI.eventCooldown <= 0 && !petAI.shootingStar) {
+      petAI.eventCooldown = 1800 + Math.floor(Math.random() * 1400);
+      petAI.shootingStar = { x: 148, y: 18, vx: -1.1, vy: 0.35, active: true };
+      SFX.beepSelect();
+      setPartnerSpeech('🌠 Bintang Data jatuh! Cepat ketuk di layar!');
     }
 
-    if (petAI.visitor) {
-      petAI.visitor.timer--;
-      if (petAI.visitor.timer <= 0) petAI.visitor = null;
-    }
     if (petAI.shootingStar) {
       petAI.shootingStar.x += petAI.shootingStar.vx;
       petAI.shootingStar.y += petAI.shootingStar.vy;
@@ -2375,13 +2358,6 @@
     // Surprise Shooting Star!
     if (petAI.shootingStar) {
       drawGameProp('STAR', petAI.shootingStar.x, petAI.shootingStar.y, 1.4, ['#fde047','#fef9c3','#ffffff'], SPR.PROP_SPRITES.star);
-    }
-
-    // Stray Wild Visitor!
-    if (petAI.visitor) {
-      const vBob = Math.floor(frameCount / 14) % 2;
-      drawSpeciesSprite(petAI.visitor.species, petAI.visitor.x, 58 - vBob, 2, petAI.visitor.x > 80);
-      drawText('!', petAI.visitor.x + 16, 46 - vBob, 'center', '#fde047');
     }
 
     // Ground Contact Shadow under active pet (scales realistically during hops!)
@@ -4149,24 +4125,6 @@
         saveGame();
         return;
       }
-      // Check stray wild visitor tap!
-      if (petAI.visitor && Math.abs(x - (petAI.visitor.x + 16)) < 24 && Math.abs(y - 72) < 28) {
-        const vSp = petAI.visitor.species;
-        petAI.visitor = null;
-        const scanRes = addScanData(vSp.id, 60);
-        state.digiBits += 40;
-        spawnParticles(x, y, 'HEART', 8, '#38bdf8');
-        SFX.playDigimonCry(vSp);
-        saveGame();
-        if (scanRes.converted) {
-          setPartnerSpeech(`🎉 ${vSp.fullName} liar terkesan dan bergabung ke Digi-Bank!`);
-          showMessage(['TAMU BERGABUNG!', vSp.name, 'MASUK DIGI-BANK!']);
-        } else {
-          setPartnerSpeech(`👋 Menyapa ${vSp.fullName}! (+40 Bits & Scan Data ${scanRes.total}%)`);
-          spawnFloatingText(x, 42, 'SCAN ' + scanRes.total + '%', '#38bdf8');
-        }
-        return;
-      }
       // Tap directly on your Digimon to PET it!
       if (Math.abs(x - (petAI.x + 16)) < 26 && Math.abs(y - 68) < 28) {
         petTheDigimon();
@@ -4419,15 +4377,16 @@
     saveGame();
     showMessage(['+20 DIGIMON!', addedNew + ' BARU DI DEX!', '12 ZONA BUKA!']);
   });
-  document.getElementById('devTriggerVisitor').addEventListener('click', () => {
-    devModal.classList.add('hidden');
-    const wildSp = CAT.pickWildForBiome(state.pet.questArea || 1, state.weather, Math.max(2, state.pet.stage));
-    petAI.visitor = { species: wildSp, x: 120, timer: 900, greeted: false };
-    petAI.shootingStar = { x: 148, y: 20, vx: -0.7, vy: 0.22, active: true };
-    ui.mode = 'HOME';
-    SFX.beepAlert();
-    setPartnerSpeech(`🌟 ${wildSp.fullName} liar & Bintang Data muncul! Ketuk di layar!`);
-  });
+  const devTriggerVisitorBtn = document.getElementById('devTriggerVisitor');
+  if (devTriggerVisitorBtn) {
+    devTriggerVisitorBtn.addEventListener('click', () => {
+      devModal.classList.add('hidden');
+      petAI.shootingStar = { x: 148, y: 20, vx: -0.7, vy: 0.22, active: true };
+      ui.mode = 'HOME';
+      SFX.beepAlert();
+      setPartnerSpeech('🌠 Bintang Data muncul! Ketuk bintang di layar untuk +120 Bits!');
+    });
+  }
   document.getElementById('devRefillAll').addEventListener('click', () => {
     devModal.classList.add('hidden');
     state.pet.hunger = 4;
@@ -4880,6 +4839,9 @@
           <button id="modalInstallBtn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 disabled:opacity-45 text-white font-extrabold text-xs shadow-lg" ${pwa.isStandalone ? 'disabled' : ''}>
             ${pwa.isStandalone ? '✅ SUDAH TERINSTALL DI HP' : '📲 INSTALL APLIKASI KE HP SEKARANG'}
           </button>
+          <button id="forceUpdateAppBtn" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-sky-400/40 text-sky-200 font-bold text-[11px]">
+            🔄 Cek &amp; Muat Update Terbaru (Save Aman!)
+          </button>
         </div>
 
         <div class="p-3 rounded-2xl bg-slate-800/90 border border-slate-700 space-y-2">
@@ -4918,6 +4880,16 @@
           else onlineFeedback = '📱 Di Chrome/Edge HP: ketuk menu (⋮) pojok kanan atas → "Install App / Tambahkan ke Layar Utama".';
           SFX.beepConfirm();
           renderOnlineContent();
+        });
+      }
+
+      const refreshBtn = document.getElementById('forceUpdateAppBtn');
+      if (refreshBtn && ONLINE.forceAppRefresh) {
+        refreshBtn.addEventListener('click', () => {
+          SFX.beepConfirm();
+          refreshBtn.disabled = true;
+          refreshBtn.textContent = '⏳ Memperbarui versi aplikasi...';
+          ONLINE.forceAppRefresh();
         });
       }
 

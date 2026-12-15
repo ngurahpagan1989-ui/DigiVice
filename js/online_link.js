@@ -427,14 +427,64 @@
         root.location &&
         (root.location.protocol === 'https:' || root.location.hostname === 'localhost' || root.location.hostname === '127.0.0.1')
       ) {
-        root.navigator.serviceWorker.register('./sw.js', { scope: './' })
-          .then(() => {
+        let swReloading = false;
+        const hadController = Boolean(root.navigator.serviceWorker.controller);
+
+        root.navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (hadController && !swReloading) {
+            swReloading = true;
+            root.location.reload();
+          }
+        });
+
+        root.navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+          .then((reg) => {
             pwaState.swReady = true;
             if (onUpdateUI) onUpdateUI(pwaState);
+            try { reg.update(); } catch (_) {}
+
+            if (reg.waiting) {
+              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            }
+            reg.addEventListener('updatefound', () => {
+              const nw = reg.installing;
+              if (!nw) return;
+              nw.addEventListener('statechange', () => {
+                if (nw.state === 'installed' && root.navigator.serviceWorker.controller) {
+                  nw.postMessage({ type: 'SKIP_WAITING' });
+                }
+              });
+            });
+
+            // Cek update otomatis tiap kali pengguna kembali membuka aplikasi di HP
+            if (typeof document !== 'undefined') {
+              document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                  try { reg.update(); } catch (_) {}
+                }
+              });
+            }
           })
           .catch(() => {});
       }
     } catch (_) {}
+  }
+
+  async function forceAppRefresh() {
+    try {
+      if (typeof caches !== 'undefined') {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if (root.navigator && 'serviceWorker' in root.navigator) {
+        const regs = await root.navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    } catch (_) {}
+    if (root.location) {
+      const base = root.location.origin + root.location.pathname;
+      root.location.replace(base + '?refresh=' + Date.now());
+    }
   }
 
   async function triggerPWAInstall() {
@@ -462,7 +512,8 @@
     restoreSaveFromIDB,
     pwaState,
     initPWA,
-    triggerPWAInstall
+    triggerPWAInstall,
+    forceAppRefresh
   };
 
   if (typeof module !== 'undefined' && module.exports) {
